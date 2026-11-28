@@ -12,7 +12,9 @@
 	Main:Toggle({ Name = "Enabled", Default = true, Keybind = Enum.KeyCode.C, Callback = print })
 
 	Elements: Toggle, Slider, RangeSlider, Dropdown, Colorpicker, Keybind, Button,
-	          Textbox, Label, Divider, Listbox.
+	          Textbox, Label, Divider, Listbox, DependencyBox.
+	Section:DependencyBox({ Depends = { { toggle, true }, { "Flag", "Value" } }, Mode = "All" | "Any", Line = true, Accent = false })
+	returns a box with every Section element plus :DependencyBox (nested), :SetDepends(list), :IsActive().
 	Toggle and Label also accept Keybind = and Color = for inline controls.
 	Every element returns an object with .Value and :Set(value, silent).
 
@@ -1035,7 +1037,7 @@ local function layoutSlots(item)
 		slot.Frame.Position = Dim2(1, -x - 1, 0, floor((Metrics.Row - slot.Height) / 2) + 1)
 		x += slot.Width
 	end
-	if item.Label then item.Label.Size = Dim2(1, -(x + Metrics.Gap), 0, Metrics.Row) end
+	if item.Label then item.Label.Size = Dim2(1, -(x + Metrics.Gap + (item.Indent or 0)), 0, Metrics.Row) end
 end
 
 local function addSlot(item, frame, width, height, gap)
@@ -1120,9 +1122,21 @@ local function addInlineControls(section, item, options, name)
 end
 
 -- Every element joins configs automatically under Tab/Section/Name unless NoSave is set.
+local function watchValue(win, object)
+	local raw = rawget(object, "Set")
+	if type(raw) ~= "function" or rawget(object, "DependencyWatched") then return end
+	object.DependencyWatched = true
+	object.Set = function(...)
+		local results = table.pack(raw(...))
+		if win.DependencyBoxes and #win.DependencyBoxes > 0 then win:RefreshDependencies() end
+		return table.unpack(results, 1, results.n)
+	end
+end
+
 local function register(section, object, options, item)
 	local win = section.Window
 	win.FlagOwners[item] = object
+	watchValue(win, object)
 	if options.NoSave then return nil end
 	local base = options.Flag or (section.Tab.Name .. "/" .. section.Name .. "/" .. tostring(options.Name or item.Kind))
 	local flag, count = base, 1
@@ -1223,6 +1237,99 @@ function Section:Divider()
 	local item = self:_item(Metrics.DividerH, "Divider", nil, false)
 	new("Frame", { Bg = "Element", Position = Offset(1, 1), Size = Dim2(1, -2, 1, -2), Radius = FULL, Border = "Outline" }, item.Frame)
 	return item
+end
+
+local DependencyBox = {}
+
+local function dependencyMet(win, condition)
+	local element, expected = condition[1], condition[2]
+	if type(element) == "string" then element = win.Flags[element] end
+	if type(element) ~= "table" then return false end
+	if expected == nil then expected = true end
+	local current = element.Value
+	if type(expected) == "function" then return expected(current) == true end
+	if type(current) == "table" and type(expected) ~= "table" then
+		return current[expected] == true or table.find(current, expected) ~= nil
+	end
+	return current == expected
+end
+
+local function dependencyChainActive(box)
+	while box do
+		if not box.Active then return false end
+		box = box.Parent
+	end
+	return true
+end
+
+DependencyBox.__index = function(self, key)
+	local own = rawget(DependencyBox, key)
+	if own ~= nil then return own end
+	local method = Section[key]
+	if type(method) ~= "function" then return nil end
+	return function(box, ...)
+		local section = rawget(box, "Section")
+		local first = #section.Items + 1
+		local results = table.pack(method(section, ...))
+		for index = first, #section.Items do box:_adopt(section.Items[index]) end
+		section.Window:RefreshDependencies()
+		return table.unpack(results, 1, results.n)
+	end
+end
+
+function DependencyBox:_adopt(item)
+	if item.Box then return end
+	item.Box = self
+	table.insert(self.Items, item)
+	if self.Line then
+		local depth, box = 0, self
+		while box do depth += 1 box = box.Parent end
+		new("Frame", {
+			Name = "DependencyLine", Bg = function() return self.Accent and Current.Accent or Current.Outline end,
+			BackgroundTransparency = self.Accent and 0.5 or 0,
+			Position = Offset(-floor(Metrics.Pad / 2) - 1, -floor(Metrics.Gap / 2)), Size = Dim2(0, 1, 1, Metrics.Gap),
+		}, item.Frame)
+		if depth > 1 and item.Label then
+			item.Indent = (depth - 1) * Metrics.Gap
+			item.Label.Position = Offset(item.Indent, item.Label.Position.Y.Offset)
+			if #item.Slots > 0 then layoutSlots(item) else item.Label.Size -= Offset(item.Indent, 0) end
+		end
+	end
+end
+
+function DependencyBox:DependencyBox(options)
+	local child = Section.DependencyBox(self.Section, options)
+	child.Parent = self
+	if options == nil or options.Line == nil then child.Line = self.Line end
+	self.Section.Window:RefreshDependencies()
+	return child
+end
+
+function DependencyBox:SetDepends(depends)
+	self.Depends = depends or {}
+	self.Section.Window:RefreshDependencies()
+	return self
+end
+DependencyBox.SetupDependencies = DependencyBox.SetDepends
+
+function DependencyBox:IsActive()
+	return dependencyChainActive(self)
+end
+
+function Section:DependencyBox(options)
+	options = options or {}
+	local win = self.Window
+	local box = setmetatable({
+		Section = self, Window = win, Items = {}, Depends = options.Depends or {}, Active = true,
+		Line = options.Line ~= false, Accent = options.Accent == true, Mode = options.Mode or "All",
+	}, DependencyBox)
+	win.DependencyBoxes = win.DependencyBoxes or {}
+	table.insert(win.DependencyBoxes, box)
+	if options.Build then
+		options.Build(box)
+		win:RefreshDependencies()
+	end
+	return box
 end
 
 function Section:Keybind(options)
@@ -1994,6 +2101,36 @@ function Window:Tab(options)
 	self:_fitTabList()
 	if not self.CurrentTab then self:SelectTab(tab, true) end
 	return tab
+end
+
+function Window:RefreshDependencies()
+	local boxes = self.DependencyBoxes
+	if not boxes then return end
+	for _, box in boxes do
+		local active = box.Mode ~= "Any" or #box.Depends == 0
+		for _, condition in box.Depends do
+			local met = dependencyMet(self, condition)
+			if box.Mode == "Any" then
+				if met then active = true break end
+			elseif not met then
+				active = false
+				break
+			end
+		end
+		box.Active = active
+	end
+	local dirty = {}
+	for _, box in boxes do
+		for _, item in box.Items do
+			local show = item.UserVisible ~= false and dependencyChainActive(item.Box)
+			if item.Visible ~= show then
+				item.Visible = show
+				item.Frame.Visible = show
+				dirty[item.Section] = true
+			end
+		end
+	end
+	for section in dirty do section:Layout(self.Visible ~= false and not self.LoadingConfig) end
 end
 
 function Window:SelectTab(tab, instant)
