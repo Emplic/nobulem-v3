@@ -178,6 +178,7 @@ local LuarmorScriptIds = {
     Fisch = "87217dca71aa4ee51f5f977113815ac6",
     BeeSwarm = "548c8e94838fad97c4350e3a4eb112e3",
     RestaurantTycoon3BarberEmpire = "97e975ce4e83110947ebf4c59b916a38",
+    MM2AdoptMe = "f14e18569c998e99415b9a611ad3cf5b",
 }
 local LuarmorAdUrls = {
     Linkvertise = "https://ads.luarmor.net/get_key?for=Linkvertise-WNOSNrUbmMHZ",
@@ -194,6 +195,7 @@ local HypershotRivalsScriptId = LuarmorScriptIds.HypershotRivals or ""
 local ThrowFoodABizarreRunScriptId = LuarmorScriptIds.ThrowFoodABizarreRun or ""
 local UrbanReloadBeyondNenScriptId = LuarmorScriptIds.UrbanReloadBeyondNen or ""
 local RestaurantTycoon3BarberEmpireScriptId = LuarmorScriptIds.RestaurantTycoon3BarberEmpire or ""
+local MM2AdoptMeScriptId = LuarmorScriptIds.MM2AdoptMe or ""
 
 local Games = {
     {
@@ -421,6 +423,24 @@ local Games = {
         SaveFile        = "nobulem_key.txt",
         LuarmorScriptId = RestaurantTycoon3BarberEmpireScriptId,
         GetKeyUrl       = LuarmorAdUrls.RestaurantTycoon3BarberEmpire or LuarmorAdUrls.BarberEmpire or LuarmorAdUrls.Default or "",
+    },
+    {
+        PlaceIds        = { 142823291 },
+        SubplaceRoots   = { 142823291 },
+        UniverseId      = 66654135,
+        GameName        = "Murder Mystery 2",
+        SaveFile        = "nobulem_key.txt",
+        LuarmorScriptId = MM2AdoptMeScriptId,
+        GetKeyUrl       = LuarmorAdUrls.MM2AdoptMe or LuarmorAdUrls.MM2 or LuarmorAdUrls.Default or "",
+    },
+    {
+        PlaceIds        = { 920587237 },
+        SubplaceRoots   = { 920587237 },
+        UniverseId      = 383310974,
+        GameName        = "Adopt Me!",
+        SaveFile        = "nobulem_key.txt",
+        LuarmorScriptId = MM2AdoptMeScriptId,
+        GetKeyUrl       = LuarmorAdUrls.MM2AdoptMe or LuarmorAdUrls.AdoptMe or LuarmorAdUrls.Default or "",
     },
 }
 
