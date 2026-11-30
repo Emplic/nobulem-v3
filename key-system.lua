@@ -1179,12 +1179,17 @@ function OpenWindow(opts)
     }, root)
     New("Frame", { Name = "CornerPatch", Bg = "Tab", Size = Dim2(1, 0, 0, 12) }, content)
 
-    local function NewPage(visible)
+    local function NewPage(visible, single)
         local page = New("Frame", {
             Position = Offset(0, M.Pad),
             Size = Dim2(1, 0, 1, -M.Pad * 2),
             Visible = visible,
         }, content)
+        if single then
+            local column = MakeColumn(page, 1)
+            column.Size = Dim2(1, -M.Pad * 2, 1, 0)
+            return page, { column }
+        end
         return page, { MakeColumn(page, 1), MakeColumn(page, 2) }
     end
 
@@ -1541,7 +1546,7 @@ function OpenWindow(opts)
 
     function controller.ShowSuccess(details)
         closeButton.Visible = false
-        local page, successColumns = NewPage(false)
+        local page, successColumns = NewPage(false, true)
         WatchColumns(successColumns)
         local done = Section(successColumns[1], "Unlocked", "check")
         local headline = Row(done.Card, done.Order(), 22)
@@ -1573,7 +1578,7 @@ function OpenWindow(opts)
             return
         end
 
-        local upsell = Section(successColumns[2], "Make this your last key", "gem")
+        local upsell = Section(successColumns[1], "Make this your last key", "gem")
         Paragraph(upsell.Card, upsell.Order(),
             ("Free keys run out. Lifetime is <font color=\"%s\">%s once</font>: no links, every script, forever.")
                 :format(Hex(Theme.Text), config.LifetimePrice))
