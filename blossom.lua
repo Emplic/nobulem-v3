@@ -900,7 +900,7 @@ local function formatNumber(value, decimals)
 end
 
 local function keyName(key)
-	if key == nil then return "-" end
+	if typeof(key) ~= "EnumItem" then return "-" end
 	local short = {
 		LeftShift = "LS", RightShift = "RS", LeftControl = "LC", RightControl = "RC", LeftAlt = "LA", RightAlt = "RA",
 		MouseButton1 = "M1", MouseButton2 = "M2", MouseButton3 = "M3", Return = "Ent", Backspace = "Bk",
@@ -1051,7 +1051,7 @@ end
 local function attachKeybind(section, item, options)
 	local win = section.Window
 	local object = {
-		Key = options.Key, Mode = options.Mode or "Toggle", Listening = false,
+		Key = typeof(options.Key) == "EnumItem" and options.Key or nil, Mode = options.Mode or "Toggle", Listening = false,
 		OnPress = options.OnPress, OnRelease = options.OnRelease, Name = options.Name,
 	}
 	local chip, text = makeChip(item.Frame, keyName(object.Key))
@@ -1072,7 +1072,7 @@ local function attachKeybind(section, item, options)
 		if object.OnKeyChanged then object.OnKeyChanged() end
 	end
 	function object:Set(key)
-		object.Key = key
+		object.Key = typeof(key) == "EnumItem" and key or nil
 		object.Refresh()
 	end
 	button.MouseButton1Click:Connect(function()
@@ -2903,7 +2903,10 @@ function Window:_deserialize(json)
 				object.Mode = value.Mode or object.Mode
 				local key = nil
 				if value.Key then
-					key = string.find(value.Key, "MouseButton", 1, true) and Enum.UserInputType[value.Key] or Enum.KeyCode[value.Key]
+					local okKey, found = pcall(function()
+						return string.find(value.Key, "MouseButton", 1, true) and Enum.UserInputType[value.Key] or Enum.KeyCode[value.Key]
+					end)
+					key = okKey and found or nil
 				end
 				object:Set(key)
 			else
