@@ -179,6 +179,7 @@ local LuarmorScriptIds = {
     BeeSwarm = "548c8e94838fad97c4350e3a4eb112e3",
     RestaurantTycoon3BarberEmpire = "97e975ce4e83110947ebf4c59b916a38",
     MM2AdoptMe = "f14e18569c998e99415b9a611ad3cf5b",
+    SnipeForAnimals = "bb3ec6a7fc67589734b5e3042a2bd688",
 }
 local LuarmorAdUrls = {
     Linkvertise = "https://ads.luarmor.net/get_key?for=Linkvertise-WNOSNrUbmMHZ",
@@ -441,6 +442,15 @@ local Games = {
         SaveFile        = "nobulem_key.txt",
         LuarmorScriptId = MM2AdoptMeScriptId,
         GetKeyUrl       = LuarmorAdUrls.MM2AdoptMe or LuarmorAdUrls.AdoptMe or LuarmorAdUrls.Default or "",
+    },
+    {
+        PlaceIds        = { 134649509355224 },
+        SubplaceRoots   = { 134649509355224 },
+        UniverseId      = 10776692342,
+        GameName        = "Snipe For Animals",
+        SaveFile        = "nobulem_key.txt",
+        LuarmorScriptId = LuarmorScriptIds.SnipeForAnimals or "",
+        GetKeyUrl       = LuarmorAdUrls.SnipeForAnimals or LuarmorAdUrls.Default or "",
     },
 }
 
