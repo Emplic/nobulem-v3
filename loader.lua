@@ -180,6 +180,7 @@ local LuarmorScriptIds = {
     RestaurantTycoon3BarberEmpire = "97e975ce4e83110947ebf4c59b916a38",
     MM2AdoptMe = "f14e18569c998e99415b9a611ad3cf5b",
     SnipeForAnimals = "bb3ec6a7fc67589734b5e3042a2bd688",
+    RenpoSnipeForAnimals = "c06486184415460d74ad8b96e6f748c2",
 }
 local LuarmorAdUrls = {
     Linkvertise = "https://ads.luarmor.net/get_key?for=Linkvertise-WNOSNrUbmMHZ",
@@ -197,6 +198,7 @@ local ThrowFoodABizarreRunScriptId = LuarmorScriptIds.ThrowFoodABizarreRun or ""
 local UrbanReloadBeyondNenScriptId = LuarmorScriptIds.UrbanReloadBeyondNen or ""
 local RestaurantTycoon3BarberEmpireScriptId = LuarmorScriptIds.RestaurantTycoon3BarberEmpire or ""
 local MM2AdoptMeScriptId = LuarmorScriptIds.MM2AdoptMe or ""
+local RenpoSnipeForAnimalsScriptId = LuarmorScriptIds.RenpoSnipeForAnimals or ""
 
 local Games = {
     {
@@ -449,8 +451,20 @@ local Games = {
         UniverseId      = 10776692342,
         GameName        = "Snipe For Animals",
         SaveFile        = "nobulem_key.txt",
-        LuarmorScriptId = LuarmorScriptIds.SnipeForAnimals or "",
-        GetKeyUrl       = LuarmorAdUrls.SnipeForAnimals or LuarmorAdUrls.Default or "",
+        LuarmorScriptId = RenpoSnipeForAnimalsScriptId,
+        GetKeyUrl       = LuarmorAdUrls.RenpoSnipeForAnimals or LuarmorAdUrls.SnipeForAnimals or LuarmorAdUrls.Default or "",
+    },
+    {
+        PlaceIds        = { 128197406771552, 135410338240390 },
+        SubplaceRoots   = { 128197406771552 },
+        UniverseId      = 10712893823,
+        GameName        = "RENPO",
+        PlaceNames      = {
+            [135410338240390] = "RENPO (Run)",
+        },
+        SaveFile        = "nobulem_key.txt",
+        LuarmorScriptId = RenpoSnipeForAnimalsScriptId,
+        GetKeyUrl       = LuarmorAdUrls.RenpoSnipeForAnimals or LuarmorAdUrls.Renpo or LuarmorAdUrls.Default or "",
     },
 }
 
