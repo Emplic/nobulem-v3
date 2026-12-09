@@ -177,6 +177,7 @@ local LuarmorScriptIds = {
     RagdollSoccer = "f1b0ee66f27e3a388688c3f069ded352",
     Fisch = "87217dca71aa4ee51f5f977113815ac6",
     BeeSwarm = "548c8e94838fad97c4350e3a4eb112e3",
+    BeeSwarmAnimePixelLegends = "ab880bae93a46f88f6cbdb1a7884f8d0",
     RestaurantTycoon3BarberEmpire = "97e975ce4e83110947ebf4c59b916a38",
     MM2AdoptMe = "f14e18569c998e99415b9a611ad3cf5b",
     SnipeForAnimals = "bb3ec6a7fc67589734b5e3042a2bd688",
@@ -199,6 +200,7 @@ local UrbanReloadBeyondNenScriptId = LuarmorScriptIds.UrbanReloadBeyondNen or ""
 local RestaurantTycoon3BarberEmpireScriptId = LuarmorScriptIds.RestaurantTycoon3BarberEmpire or ""
 local MM2AdoptMeScriptId = LuarmorScriptIds.MM2AdoptMe or ""
 local RenpoSnipeForAnimalsScriptId = LuarmorScriptIds.RenpoSnipeForAnimals or ""
+local BeeSwarmAnimePixelLegendsScriptId = LuarmorScriptIds.BeeSwarmAnimePixelLegends or LuarmorScriptIds.BeeSwarm or ""
 
 local Games = {
     {
@@ -403,8 +405,17 @@ local Games = {
             [137594107439804] = "Bee Swarm Simulator (Test Place)",
         },
         SaveFile        = "nobulem_key.txt",
-        LuarmorScriptId = LuarmorScriptIds.BeeSwarm or "",
+        LuarmorScriptId = BeeSwarmAnimePixelLegendsScriptId,
         GetKeyUrl       = LuarmorAdUrls.BeeSwarm or LuarmorAdUrls.Default or "",
+    },
+    {
+        PlaceIds        = { 127888232241302 },
+        SubplaceRoots   = { 127888232241302 },
+        UniverseId      = 10774764208,
+        GameName        = "Anime Pixel Legends",
+        SaveFile        = "nobulem_key.txt",
+        LuarmorScriptId = BeeSwarmAnimePixelLegendsScriptId,
+        GetKeyUrl       = LuarmorAdUrls.AnimePixelLegends or LuarmorAdUrls.Default or "",
     },
     {
         PlaceIds        = { 119048529960596, 99889627739043 },
