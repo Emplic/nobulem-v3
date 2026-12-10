@@ -1403,9 +1403,13 @@ function Section:Slider(options)
 		place(fill, "Size", Dim2(0, pixels, 1, 0), animated, "Follow")
 	end
 
-	function slider:Set(value, silent, animated)
+	function slider.Normalize(value)
 		local step = 10 ^ -decimals
-		value = math.clamp(floor(value / step + 0.5) * step, minimum, maximum)
+		return math.clamp(floor(value / step + 0.5) * step, minimum, maximum)
+	end
+
+	function slider:Set(value, silent, animated)
+		value = slider.Normalize(value)
 		local changed = value ~= slider.Value
 		slider.Value = value
 		setText(chipText, formatNumber(value, decimals) .. suffix)
@@ -2204,13 +2208,18 @@ function Window:Notify(options)
 	text.TextWrapped = true
 	text.TextYAlignment = Enum.TextYAlignment.Top
 	text.Size = Offset(560, 2000)
+	local action
+	if options.Action and options.OnAction then
+		action = new("TextButton", { Bg = "Element", AnchorPoint = Vec2(1, 0.5), Position = Dim2(1, -5, 0.5, 0), Size = Offset(42, 20), Radius = Metrics.Radius }, frame)
+		centeredLabel(action, 42, { Text = options.Action, RowH = 20 })
+	end
 	local entry = { Frame = frame, Fader = newFader(frame), Height = 28 }
 	local stack
 	local function fit()
 		local lines = math.max(math.ceil(text.TextBounds.Y), 14)
 		local height = math.max(28, lines + 14)
 		entry.Height = height
-		frame.Size = Offset(math.min(math.ceil(text.TextBounds.X), 560) + 38, height)
+		frame.Size = Offset(math.min(math.ceil(text.TextBounds.X), 560) + 38 + (action and 48 or 0), height)
 		text.Position = Offset(28, math.floor((height - lines) / 2))
 		if stack then stack() end
 	end
@@ -2236,6 +2245,13 @@ function Window:Notify(options)
 		animate(frame, "Position", Offset(-36, frame.Position.Y.Offset), "Smooth")
 		entry.Fader:Hide(function() frame:Destroy() end)
 		stack()
+	end
+	if action then
+		action.Activated:Connect(function()
+			if entry.Gone then return end
+			entry.Dismiss()
+			options.OnAction()
+		end)
 	end
 	stack()
 	entry.Fader:Show()
@@ -2313,7 +2329,7 @@ function Window:ClosePopup()
 	if popup.OnClose then popup.OnClose() end
 	local position = popup.Frame.Position
 	animate(popup.Frame, "Position", Offset(position.X.Offset, position.Y.Offset - 4), "Fast")
-	popup.Fader:Hide()
+	popup.Fader:Hide(popup.Dispose and function() popup.Frame:Destroy() end or nil)
 end
 
 function Window:_openPopup(popup, anchor, absolute)
@@ -2892,31 +2908,140 @@ function Window:_serialize()
 	return HttpService:JSONEncode(data)
 end
 
-function Window:_deserialize(json)
-	local data = HttpService:JSONDecode(json)
-	for flag, value in data do
-		local object = self.Flags[flag]
-		if object then
-			if object.Swatch then
-				object:Set(Color3.fromHex(value.Color), value.Alpha)
-			elseif object.Chip then
-				object.Mode = value.Mode or object.Mode
-				local key = nil
-				if value.Key then
-					local okKey, found = pcall(function()
-						return string.find(value.Key, "MouseButton", 1, true) and Enum.UserInputType[value.Key] or Enum.KeyCode[value.Key]
-					end)
-					key = okKey and found or nil
-				end
-				object:Set(key)
-			else
-				local kind = object.Item and object.Item.Kind
-				local before = object.Value
-				object:Set(value)
-				if (kind == "Toggle" or kind == "Slider") and object.Value == before then fire(object.Callback, object.Value) end
+local function configValue(object, saved, current)
+	local kind = object.Item and object.Item.Kind
+	if object.Swatch then
+		if current then return { object.Value, object.Alpha } end
+		assert(saved.Alpha == nil or type(saved.Alpha) == "number", "Invalid color alpha")
+		return { Color3.fromHex(saved.Color), saved.Alpha or object.Alpha }
+	elseif object.Chip then
+		if current then return { object.Key or false, object.Mode } end
+		local key
+		if saved.Key then
+			local ok, found = pcall(function()
+				return string.find(saved.Key, "MouseButton", 1, true) and Enum.UserInputType[saved.Key] or Enum.KeyCode[saved.Key]
+			end)
+			key = ok and found
+		end
+		return { key or false, saved.Mode or object.Mode }
+	elseif object.Multi then
+		local selected = {}
+		if current then
+			for option, enabled in object.Value do
+				if enabled then table.insert(selected, option) end
+			end
+		else
+			for _, option in saved do
+				assert(type(option) == "string" or type(option) == "number", "Invalid selection")
+				if not table.find(selected, option) then table.insert(selected, option) end
 			end
 		end
+		table.sort(selected, function(a, b)
+			if type(a) ~= type(b) then return type(a) < type(b) end
+			return a < b
+		end)
+		return selected
+	elseif current then
+		return object.Value
+	elseif object.Normalize then
+		return object.Normalize(saved)
+	elseif kind == "Range Slider" then
+		return { math.min(saved[1], saved[2]), math.max(saved[1], saved[2]) }
+	elseif kind == "Toggle" then
+		return saved == true
 	end
+	assert(type(saved) ~= "table", "Invalid setting value")
+	return saved
+end
+
+local function sameConfigValue(a, b)
+	if type(a) ~= "table" or type(b) ~= "table" then return a == b end
+	if #a ~= #b then return false end
+	for i, value in a do
+		if b[i] ~= value then return false end
+	end
+	return true
+end
+
+function Window:_configRows(json)
+	local data = HttpService:JSONDecode(json)
+	assert(type(data) == "table", "Invalid config")
+	local rows = {}
+	for flag, saved in data do
+		local object = self.Flags[flag]
+		if object then
+			local before = configValue(object, nil, true)
+			local after = configValue(object, saved, false)
+			table.insert(rows, { Flag = flag, Object = object, Before = before, After = after, Changed = not sameConfigValue(before, after) })
+		end
+	end
+	table.sort(rows, function(a, b) return tostring(a.Flag) < tostring(b.Flag) end)
+	return rows
+end
+
+local function setConfigValue(object, value)
+	if object.Swatch then
+		object:Set(value[1], value[2])
+	elseif object.Chip then
+		object.Mode = value[2]
+		object:Set(value[1] or nil)
+	else
+		local before = object.Value
+		local kind = object.Item and object.Item.Kind
+		object:Set(value)
+		if (kind == "Toggle" or kind == "Slider") and object.Value == before then fire(object.Callback, object.Value) end
+	end
+end
+
+local function configText(object, value)
+	if object.Swatch then return "#" .. value[1]:ToHex() .. "  (alpha " .. tostring(value[2]) .. ")" end
+	if object.Chip then return (value[1] and value[1].Name or "Unbound") .. " / " .. tostring(value[2]) end
+	if type(value) == "table" then return #value > 0 and table.concat(value, ", ") or "None" end
+	if value == nil then return "None" end
+	if value == "" then return '""' end
+	return tostring(value)
+end
+
+function Window:_previewConfig(json, name, anchor)
+	local ok, rows = pcall(self._configRows, self, json)
+	if not ok then self:NotifyError("Could not preview this config."); return end
+	local width = math.min(420, math.max(160, self.Screen.AbsoluteSize.X - 16))
+	local height = math.min(320, math.max(100, self.Screen.AbsoluteSize.Y - 16))
+	local frame = new("Frame", { Bg = "Background", Border = "Outline", Radius = Metrics.Radius, Size = Offset(width, height), Visible = false }, self.Popups)
+	local popup = { Frame = frame, Fader = newFader(frame), Dispose = true }
+	label(frame, { Text = "Preview: " .. name, X = 10, Right = 10, RowH = 28, Truncate = Enum.TextTruncate.AtEnd })
+	local list = new("ScrollingFrame", { Position = Offset(8, 30), Size = Dim2(1, -16, 1, -66), ScrollBarThickness = 4, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = Offset(0, 0) }, frame)
+	new("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 5) }, list)
+	local changes = 0
+	for _, row in rows do
+		if not row.Changed then continue end
+		changes += 1
+		local block = new("Frame", { Size = Dim2(1, -6, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, LayoutOrder = changes }, list)
+		new("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder }, block)
+		local function line(text, order, color)
+			local holder = new("Frame", { Size = Dim2(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, LayoutOrder = order }, block)
+			local x = color and 16 or 0
+			if color then new("Frame", { BackgroundColor3 = color, BackgroundTransparency = 0, Size = Offset(10, 10), Position = Offset(1, 3) }, holder) end
+			new("TextLabel", { Text = text, Fg = order == 2 and "InactiveText" or "Text", TextWrapped = true, AutomaticSize = Enum.AutomaticSize.Y, Position = Offset(x, 0), Size = Dim2(1, -x, 0, 0) }, holder).Text = text
+		end
+		line(tostring(row.Flag), 1)
+		line("Before: " .. configText(row.Object, row.Before), 2, row.Object.Swatch and row.Before[1])
+		line("After: " .. configText(row.Object, row.After), 3, row.Object.Swatch and row.After[1])
+	end
+	if changes == 0 then label(list, { Text = "No settings would change." }) end
+	local function button(title, x, callback)
+		local control = new("TextButton", { Bg = "Element", Position = Dim2(0, x, 1, -30), Size = Offset(68, 24), Radius = Metrics.Radius }, frame)
+		centeredLabel(control, 68, { Text = title, RowH = 24 })
+		control.Activated:Connect(callback)
+	end
+	button("Close", 8, function() self:ClosePopup() end)
+	if changes > 0 then
+		button("Load", 82, function()
+			self:ClosePopup()
+			if self:_applyConfig(json, name) then self:_notifyLoaded(name) else self:NotifyError("Could not load this config.") end
+		end)
+	end
+	if not self:_openPopup(popup, anchor, anchor.AbsolutePosition + Vec2(0, anchor.AbsoluteSize.Y)) then frame:Destroy() end
 end
 
 function Window:ListConfigs()
@@ -2953,14 +3078,53 @@ function Window:SaveConfig(name)
 end
 
 function Window:_applyConfig(json, name)
+	if self.LoadingConfig then return false end
+	local ok, rows = pcall(self._configRows, self, json)
+	if not ok then return false end
+	local undo = {}
 	self.LoadingConfig = true
-	local ok, err = pcall(self._deserialize, self, json)
+	for _, row in rows do
+		if row.Changed then table.insert(undo, row) end
+		local applied, err = pcall(setConfigValue, row.Object, row.After)
+		if not applied then
+			for i = #undo, 1, -1 do pcall(setConfigValue, undo[i].Object, undo[i].Before) end
+			self.LoadingConfig = false
+			warn("[Blossom] config " .. tostring(name) .. ": " .. tostring(err))
+			return false
+		end
+	end
 	self.LoadingConfig = false
-	if not ok then warn("[Blossom] config " .. tostring(name) .. ": " .. tostring(err)) end
-	return ok
+	self.LastLoadChanged = #undo > 0
+	if self.LastLoadChanged then self.ConfigUndo = undo end
+	return true
 end
 
-function Window:LoadConfig(name)
+function Window:UndoConfigLoad()
+	local undo = self.ConfigUndo
+	if not undo or self.LoadingConfig then return false end
+	self.LoadingConfig = true
+	while #undo > 0 do
+		local row = undo[#undo]
+		if not pcall(setConfigValue, row.Object, row.Before) then
+			self.LoadingConfig = false
+			return false
+		end
+		table.remove(undo)
+	end
+	self.ConfigUndo = nil
+	self.LoadingConfig = false
+	return true
+end
+
+function Window:_notifyLoaded(name)
+	local undo = self.LastLoadChanged and self.ConfigUndo
+	self:Notify({ Text = ('Loaded "%s".'):format(name), Action = undo and "Undo", OnAction = function()
+		if self.ConfigUndo ~= undo then return end
+		if self:UndoConfigLoad() then self:Notify("Config load undone.") else self:NotifyError("Could not undo this load.") end
+	end })
+end
+
+function Window:_readConfig(name)
 	local json
 	if hasFileApi() then
 		local ok, result = pcall(function() return isfile(self:_configPath(name)) and readfile(self:_configPath(name)) or nil end)
@@ -2968,8 +3132,12 @@ function Window:LoadConfig(name)
 	else
 		json = ConfigMemory[self.ConfigFolder .. "/" .. name]
 	end
-	if not json then return false end
-	return self:_applyConfig(json, name)
+	return json
+end
+
+function Window:LoadConfig(name)
+	local json = self:_readConfig(name)
+	return json ~= nil and self:_applyConfig(json, name)
 end
 
 local CloudDefaultUrl = "https://nobulem-configs.fazelsa3.workers.dev"
@@ -3215,7 +3383,8 @@ function Window:_buildMarketplace(job, refreshLocal)
 		if not current then self:Notify({ Type = "warning", Text = "Pick a config first." }) end
 		return current
 	end
-	selected:Button({ Name = "Load Config", Callback = function()
+	local previewButton
+	local function loadListing(preview)
 		local listing = needCurrent()
 		if not listing then return end
 		job(function()
@@ -3223,9 +3392,17 @@ function Window:_buildMarketplace(job, refreshLocal)
 			if not ok then self:NotifyError(data); return end
 			if typeof(fresh) == "table" then listing.downloads = fresh.downloads end
 			self._marketShow()
-			if self:_applyConfig(data, listing.title) then self:Notify(('Loaded "%s".'):format(listing.title)) else self:NotifyError("That config couldn't be applied.") end
+			if preview then
+				self:_previewConfig(data, listing.title, previewButton.Instance)
+			elseif self:_applyConfig(data, listing.title) then
+				self:_notifyLoaded(listing.title)
+			else
+				self:NotifyError("That config couldn't be applied.")
+			end
 		end)
-	end })
+	end
+	previewButton = selected:Button({ Name = "Preview Changes", Callback = function() loadListing(true) end })
+	selected:Button({ Name = "Load Config", Callback = function() loadListing(false) end })
 	selected:Button({ Name = "Save To My Configs", Callback = function()
 		local listing = needCurrent()
 		if not listing then return end
@@ -3430,9 +3607,18 @@ function Window:BuildSettings(tab)
 		refreshList()
 		self:Notify(('Created "%s".'):format(name))
 	end })
+	local previewLocal
+	previewLocal = profiles:Button({ Name = "Preview Changes", Callback = function()
+		if not selected then self:Notify("Pick a config first."); return end
+		self:_previewConfig(self:_readConfig(selected), selected, previewLocal.Instance)
+	end })
+	profiles:Button({ Name = "Undo Config Load", Callback = function()
+		if not self.ConfigUndo then self:Notify("No config load to undo."); return end
+		if self:UndoConfigLoad() then self:Notify("Config load undone.") else self:NotifyError("Could not undo this load.") end
+	end })
 	profiles:Button({ Name = "Load", Callback = function()
 		if not selected then return end
-		if self:LoadConfig(selected) then self:Notify(('Loaded "%s".'):format(selected)) else self:NotifyError(('Could not load "%s".'):format(selected)) end
+		if self:LoadConfig(selected) then self:_notifyLoaded(selected) else self:NotifyError(('Could not load "%s".'):format(selected)) end
 	end })
 	profiles:Button({ Name = "Delete", Callback = function()
 		if selected then
@@ -3500,12 +3686,21 @@ function Window:BuildSettings(tab)
 				self:Notify(('Saved "%s" to the cloud.'):format(name))
 			end)
 		end })
+		local previewCloud
+		previewCloud = cloud:Button({ Name = "Preview Changes", Callback = function()
+			local name = needSelected()
+			if not name then return end
+			cloudJob(function()
+				local ok, data = self:CloudFetch(name)
+				if ok then self:_previewConfig(data, name, previewCloud.Instance) else self:NotifyError(data) end
+			end)
+		end })
 		cloud:Button({ Name = "Load From Cloud", Callback = function()
 			local name = needSelected()
 			if not name then return end
 			cloudJob(function()
 				local ok, err = self:CloudLoad(name)
-				if ok then self:Notify(('Loaded "%s" from the cloud.'):format(name)) else self:NotifyError(err) end
+				if ok then self:_notifyLoaded(name) else self:NotifyError(err) end
 			end)
 		end })
 		cloud:Button({ Name = "Download To Local", Callback = function()
