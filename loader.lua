@@ -182,7 +182,7 @@ local LuarmorScriptIds = {
     MM2AdoptMe = "f14e18569c998e99415b9a611ad3cf5b",
     SnipeForAnimals = "bb3ec6a7fc67589734b5e3042a2bd688",
     RenpoSnipeForAnimals = "c06486184415460d74ad8b96e6f748c2",
-    BloxNGNativeSoutherner = "",
+    BloxNGNativeSoutherner = "628ab073440911e0d15ac265b62e03b1",
 }
 local LuarmorAdUrls = {
     Linkvertise = "https://ads.luarmor.net/get_key?for=Linkvertise-WNOSNrUbmMHZ",
