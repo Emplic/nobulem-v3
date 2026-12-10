@@ -182,6 +182,7 @@ local LuarmorScriptIds = {
     MM2AdoptMe = "f14e18569c998e99415b9a611ad3cf5b",
     SnipeForAnimals = "bb3ec6a7fc67589734b5e3042a2bd688",
     RenpoSnipeForAnimals = "c06486184415460d74ad8b96e6f748c2",
+    BloxNGNativeSoutherner = "",
 }
 local LuarmorAdUrls = {
     Linkvertise = "https://ads.luarmor.net/get_key?for=Linkvertise-WNOSNrUbmMHZ",
@@ -201,6 +202,7 @@ local RestaurantTycoon3BarberEmpireScriptId = LuarmorScriptIds.RestaurantTycoon3
 local MM2AdoptMeScriptId = LuarmorScriptIds.MM2AdoptMe or ""
 local RenpoSnipeForAnimalsScriptId = LuarmorScriptIds.RenpoSnipeForAnimals or ""
 local BeeSwarmAnimePixelLegendsScriptId = LuarmorScriptIds.BeeSwarmAnimePixelLegends or LuarmorScriptIds.BeeSwarm or ""
+local BloxNGNativeSouthernerScriptId = LuarmorScriptIds.BloxNGNativeSoutherner or ""
 
 local Games = {
     {
@@ -209,8 +211,17 @@ local Games = {
         UniverseId      = 10770604649,
         GameName        = "BloxNG",
         SaveFile        = "nobulem_key.txt",
-        LuarmorScriptId = LuarmorScriptIds.BloxNG or "",
+        LuarmorScriptId = BloxNGNativeSouthernerScriptId ~= "" and BloxNGNativeSouthernerScriptId or LuarmorScriptIds.BloxNG or "",
         GetKeyUrl       = LuarmorAdUrls.BloxNG or LuarmorAdUrls.Default or "",
+    },
+    {
+        PlaceIds        = { 129481103505596 },
+        SubplaceRoots   = { 129481103505596 },
+        UniverseId      = 10775400864,
+        GameName        = "Native Southerner",
+        SaveFile        = "nobulem_key.txt",
+        LuarmorScriptId = BloxNGNativeSouthernerScriptId,
+        GetKeyUrl       = LuarmorAdUrls.NativeSoutherner or LuarmorAdUrls.Default or "",
     },
     {
         PlaceIds        = { 79546208627805, 126371807511901, 126509999114328 },
