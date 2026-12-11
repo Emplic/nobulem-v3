@@ -183,6 +183,7 @@ local LuarmorScriptIds = {
     SnipeForAnimals = "bb3ec6a7fc67589734b5e3042a2bd688",
     RenpoSnipeForAnimals = "c06486184415460d74ad8b96e6f748c2",
     BloxNGNativeSoutherner = "628ab073440911e0d15ac265b62e03b1",
+    MurderersVsSheriffsRagdollSoccer = "9bd2951bfda55427d054c59520c76a78",
 }
 local LuarmorAdUrls = {
     Linkvertise = "https://ads.luarmor.net/get_key?for=Linkvertise-WNOSNrUbmMHZ",
@@ -203,6 +204,7 @@ local MM2AdoptMeScriptId = LuarmorScriptIds.MM2AdoptMe or ""
 local RenpoSnipeForAnimalsScriptId = LuarmorScriptIds.RenpoSnipeForAnimals or ""
 local BeeSwarmAnimePixelLegendsScriptId = LuarmorScriptIds.BeeSwarmAnimePixelLegends or LuarmorScriptIds.BeeSwarm or ""
 local BloxNGNativeSouthernerScriptId = LuarmorScriptIds.BloxNGNativeSoutherner or ""
+local MurderersVsSheriffsRagdollSoccerScriptId = LuarmorScriptIds.MurderersVsSheriffsRagdollSoccer or ""
 
 local Games = {
     {
@@ -381,8 +383,17 @@ local Games = {
             [134415766792804] = "Ragdoll Soccer (Private Servers)",
         },
         SaveFile        = "nobulem_key.txt",
-        LuarmorScriptId = LuarmorScriptIds.RagdollSoccer or "",
+        LuarmorScriptId = MurderersVsSheriffsRagdollSoccerScriptId ~= "" and MurderersVsSheriffsRagdollSoccerScriptId or LuarmorScriptIds.RagdollSoccer or "",
         GetKeyUrl       = LuarmorAdUrls.RagdollSoccer or LuarmorAdUrls.Default or "",
+    },
+    {
+        PlaceIds        = { 135856908115931, 124848751642883, 92876937625630 },
+        SubplaceRoots   = { 135856908115931 },
+        UniverseId      = 7219654364,
+        GameName        = "Murderers VS Sheriffs",
+        SaveFile        = "nobulem_key.txt",
+        LuarmorScriptId = MurderersVsSheriffsRagdollSoccerScriptId,
+        GetKeyUrl       = LuarmorAdUrls.MurderersVsSheriffs or LuarmorAdUrls.Default or "",
     },
     {
         PlaceIds        = {
