@@ -184,6 +184,7 @@ local LuarmorScriptIds = {
     RenpoSnipeForAnimals = "c06486184415460d74ad8b96e6f748c2",
     BloxNGNativeSoutherner = "628ab073440911e0d15ac265b62e03b1",
     MurderersVsSheriffsRagdollSoccer = "9bd2951bfda55427d054c59520c76a78",
+    RobRushDandysWorld = "e0bc235c8c80ac937a30bb3be0b817cc",
 }
 local LuarmorAdUrls = {
     Linkvertise = "https://ads.luarmor.net/get_key?for=Linkvertise-WNOSNrUbmMHZ",
@@ -204,6 +205,7 @@ local MM2AdoptMeScriptId = LuarmorScriptIds.MM2AdoptMe or ""
 local RenpoSnipeForAnimalsScriptId = LuarmorScriptIds.RenpoSnipeForAnimals or ""
 local BeeSwarmAnimePixelLegendsScriptId = LuarmorScriptIds.BeeSwarmAnimePixelLegends or LuarmorScriptIds.BeeSwarm or ""
 local BloxNGNativeSouthernerScriptId = LuarmorScriptIds.BloxNGNativeSoutherner or ""
+local RobRushDandysWorldScriptId = LuarmorScriptIds.RobRushDandysWorld or ""
 local MurderersVsSheriffsRagdollSoccerScriptId = LuarmorScriptIds.MurderersVsSheriffsRagdollSoccer or ""
 
 local Games = {
@@ -370,7 +372,7 @@ local Games = {
         UniverseId      = 5569032992,
         GameName        = "Dandy's World",
         SaveFile        = "nobulem_key.txt",
-        LuarmorScriptId = LuarmorScriptIds.DandysWorld or "",
+        LuarmorScriptId = RobRushDandysWorldScriptId ~= "" and RobRushDandysWorldScriptId or LuarmorScriptIds.DandysWorld or "",
         GetKeyUrl       = LuarmorAdUrls.DandysWorld or LuarmorAdUrls.Default or "",
     },
     {
@@ -394,6 +396,18 @@ local Games = {
         SaveFile        = "nobulem_key.txt",
         LuarmorScriptId = MurderersVsSheriffsRagdollSoccerScriptId,
         GetKeyUrl       = LuarmorAdUrls.MurderersVsSheriffs or LuarmorAdUrls.Default or "",
+    },
+    {
+        PlaceIds        = { 134478737307892, 106029229464386 },
+        UniverseId      = 10778875696,
+        GameName        = "Rob Rush",
+        PlaceNames      = {
+            [134478737307892] = "Rob Rush (Looty Bay)",
+            [106029229464386] = "Rob Rush (Looty Sands)",
+        },
+        SaveFile        = "nobulem_key.txt",
+        LuarmorScriptId = RobRushDandysWorldScriptId,
+        GetKeyUrl       = LuarmorAdUrls.RobRush or LuarmorAdUrls.Default or "",
     },
     {
         PlaceIds        = {
