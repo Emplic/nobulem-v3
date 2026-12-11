@@ -69,6 +69,39 @@ local config = {
     ShowPremiumPopup = LoaderConfig.ShowPremiumPopup ~= false,
 }
 
+local IsChristmas = (function()
+    local ok, now = pcall(os.date, "*t")
+    return ok and type(now) == "table" and now.month == 12
+end)()
+local CHRISTMAS_LOGO_URL = "https://raw.githubusercontent.com/Emplic/nobulem-v3/main/assets/nobulem-christmas.png"
+local CHRISTMAS_LOGO_FILE = "nobulem_assets/nobulem-christmas-v1.png"
+local ChristmasLogoAsset
+
+local function LoadChristmasLogo(onReady)
+    if not IsChristmas then return nil end
+    if ChristmasLogoAsset then return ChristmasLogoAsset end
+    local loader = getcustomasset or getsynasset
+    if typeof(loader) ~= "function" or typeof(isfile) ~= "function" or typeof(writefile) ~= "function" then return nil end
+    local function asset()
+        local ok, id = pcall(loader, CHRISTMAS_LOGO_FILE)
+        ChristmasLogoAsset = ok and type(id) == "string" and id ~= "" and id or nil
+        return ChristmasLogoAsset
+    end
+    local ok, cached = pcall(isfile, CHRISTMAS_LOGO_FILE)
+    if ok and cached then return asset() end
+    local save = writefile
+    task.spawn(function()
+        local fetched, body = pcall(function() return game:HttpGet(CHRISTMAS_LOGO_URL) end)
+        if not fetched or type(body) ~= "string" or string.sub(body, 2, 4) ~= "PNG" then return end
+        pcall(function()
+            if typeof(isfolder) == "function" and typeof(makefolder) == "function" and not isfolder("nobulem_assets") then makefolder("nobulem_assets") end
+        end)
+        if not pcall(save, CHRISTMAS_LOGO_FILE, body) then return end
+        if asset() and onReady then onReady(ChristmasLogoAsset) end
+    end)
+    return nil
+end
+
 local writefile = not PreviewMode and writefile or nil
 local delfile = not PreviewMode and delfile or nil
 
@@ -386,6 +419,19 @@ local Theme = {
     Warning = RGB(236, 190, 92),
 }
 
+if IsChristmas then
+    Theme.Background = RGB(13, 13, 14)
+    Theme.Tab = RGB(9, 9, 10)
+    Theme.Outline = RGB(40, 40, 44)
+    Theme.Inline = RGB(21, 21, 23)
+    Theme.Text = RGB(238, 238, 242)
+    Theme.InactiveText = RGB(122, 122, 130)
+    Theme.Accent = RGB(255, 46, 151)
+    Theme.Element = RGB(22, 22, 24)
+    Theme.Gradient = RGB(170, 170, 176)
+    Theme.HoveredElement = RGB(40, 40, 44)
+end
+
 local M = {
     Pad = 10, Gap = 6, SectionGap = 10,
     Radius = 3, CardRadius = 4, PillRadius = 5, FloatRadius = 6, WindowRadius = 6,
@@ -640,7 +686,7 @@ local function CaptureFade(root)
     end
     local function visit(instance)
         if instance:IsA("GuiObject") then
-            if instance ~= root and not instance.Visible then return end
+            if instance ~= root and (not instance.Visible or instance:GetAttribute("NoFade")) then return end
             add(instance, "BackgroundTransparency")
             if TextClasses[instance.ClassName] then add(instance, "TextTransparency") end
             if instance:IsA("ImageLabel") then add(instance, "ImageTransparency") end
@@ -1127,11 +1173,15 @@ function OpenWindow(opts)
     Track(Gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(Fit))
 
     local header = New("Frame", { Size = Dim2(1, 0, 0, M.TopBarH) }, root)
-    New("ImageLabel", {
+    local logoImage = New("ImageLabel", {
         Image = config.Logo,
         Position = Offset(M.Pad + 2, floor((M.TopBarH - 26) / 2)),
         Size = Offset(26, 26),
     }, header)
+    local christmasLogo = LoadChristmasLogo(function(asset)
+        if logoImage.Parent then logoImage.Image = asset end
+    end)
+    if christmasLogo then logoImage.Image = christmasLogo end
     local titleX = M.Pad + 2 + 26 + 8
     local title = Text(header, { Text = config.Title, TextSize = 16, Weight = Enum.FontWeight.Bold, X = titleX, RowH = M.TopBarH, W = 120 })
     Track(title:GetPropertyChangedSignal("TextBounds"):Connect(function()
@@ -1710,6 +1760,42 @@ function OpenWindow(opts)
     end
     UpdateCounter()
     if opts.Status then SetStatus(opts.Status[1], opts.Status[2]) end
+
+    if IsChristmas then
+        local snow = New("Frame", { Name = "Snow", Size = Dim2(1, 0, 1, 0), ClipsDescendants = true, ZIndex = 8 }, root)
+        snow:SetAttribute("NoFade", true)
+        local rng = Random.new()
+        local flakes = {}
+        for _ = 1, 40 do
+            local size = rng:NextInteger(2, 5)
+            local frame = New("Frame", { Size = Offset(size, size), Radius = FULL, ZIndex = 8 }, snow)
+            frame.BackgroundColor3 = Color3.new(1, 1, 1)
+            frame.BackgroundTransparency = 1
+            table.insert(flakes, {
+                Frame = frame, X = rng:NextNumber(), Y = rng:NextNumber(-20, WINDOW_H),
+                Speed = 14 + size * 7 + rng:NextNumber(0, 10), Sway = rng:NextNumber(4, 14), Rate = rng:NextNumber(0.6, 1.6),
+                Phase = rng:NextNumber(0, math.pi * 2), Base = 0.25 + (5 - size) * 0.1 + rng:NextNumber(0, 0.15),
+            })
+        end
+        local alpha = 0
+        Track(RunService.RenderStepped:Connect(function(dt)
+            alpha = math.clamp(alpha + (closing and -dt * 8 or dt * 4), 0, 1)
+            local area = snow.AbsoluteSize
+            if area.X <= 0 then return end
+            local height = area.Y / (holder:FindFirstChildOfClass("UIScale") and holder:FindFirstChildOfClass("UIScale").Scale or 1)
+            local width = area.X / (area.Y / height)
+            for _, flake in flakes do
+                flake.Y += flake.Speed * dt
+                flake.Phase += flake.Rate * dt
+                if flake.Y > height + 6 then
+                    flake.Y = -6
+                    flake.X = rng:NextNumber()
+                end
+                flake.Frame.Position = Offset(round(flake.X * width + math.sin(flake.Phase) * flake.Sway), round(flake.Y))
+                flake.Frame.BackgroundTransparency = 1 - (1 - flake.Base) * alpha
+            end
+        end))
+    end
 
     scale.Scale = fit * 0.97
     scale.Parent = holder
