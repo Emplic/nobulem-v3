@@ -2293,7 +2293,6 @@ function Window:ApplyTheme(name, silent)
 	end
 	for inst in Bound do refresh(inst, not hidden[inst] and "Soft" or false) end
 	for _, row in self.ThemeRows do row.Color:Set(Current[row.Key], nil, true) end
-	if name == "Christmas" then self:_loadChristmasLogo() end
 	self:_refreshLogo()
 	if not silent then self:Notify(('Applied "%s" theme.'):format(name)) end
 end
@@ -3965,7 +3964,6 @@ end
 function Window:_refreshLogo()
 	if not self.Logo then return end
 	local image = self.Logo
-	if self.ThemeName == "Christmas" and self.ChristmasLogo then image = self.ChristmasLogo end
 	for _, inst in self.LogoImages do
 		if inst.Parent then inst.Image = image end
 	end
@@ -4054,7 +4052,6 @@ function Blossom.new(options)
 	else
 		win.LogoColor = "Accent"
 	end
-	if startTheme == "Christmas" then win:_loadChristmasLogo() end
 	ensureLoop()
 	LastWindow, Focus = win, win
 	if globalEnv then globalEnv.__BlossomWindow = win end
