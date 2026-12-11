@@ -97,13 +97,18 @@ local Themes = {
 		Text = RGB(44, 46, 54), InactiveText = RGB(140, 142, 150), Accent = RGB(133, 176, 255), Element = RGB(255, 255, 255),
 		Gradient = RGB(214, 218, 226), Shadow = RGB(120, 120, 120), HoveredElement = RGB(255, 255, 255),
 	},
+	Christmas = {
+		Background = RGB(13, 13, 14), Tab = RGB(9, 9, 10), Outline = RGB(40, 40, 44), Inline = RGB(21, 21, 23),
+		Text = RGB(238, 238, 242), InactiveText = RGB(122, 122, 130), Accent = RGB(255, 46, 151), Element = RGB(22, 22, 24),
+		Gradient = RGB(170, 170, 176), Shadow = RGB(0, 0, 0), HoveredElement = RGB(40, 40, 44),
+	},
 	Graphite = {
 		Background = RGB(32, 30, 30), Tab = RGB(40, 40, 40), Outline = RGB(58, 60, 62), Inline = RGB(42, 45, 46),
 		Text = RGB(236, 236, 250), InactiveText = RGB(128, 128, 134), Accent = RGB(105, 159, 237), Element = RGB(44, 46, 46),
 		Gradient = RGB(190, 190, 190), Shadow = RGB(0, 0, 0), HoveredElement = RGB(67, 70, 72),
 	},
 }
-local ThemeOrder = { "Blossom", "Afterglow", "Frostbite", "Volt", "Obsidian", "Sakura Drift", "Neon Mirage", "Copper Dust", "Abyss", "Porcelain", "Graphite" }
+local ThemeOrder = { "Christmas", "Blossom", "Afterglow", "Frostbite", "Volt", "Obsidian", "Sakura Drift", "Neon Mirage", "Copper Dust", "Abyss", "Porcelain", "Graphite" }
 local ThemeKeys = {
 	{ "Background", "Background" }, { "Tab", "Tab" }, { "Outline", "Outline" }, { "Inline", "Inline" },
 	{ "Text", "Text" }, { "Inactive Text", "InactiveText" }, { "Accent", "Accent" }, { "Element", "Element" },
@@ -123,7 +128,18 @@ local Fonts = {
 local FontOrder = { "Inter", "Builder Sans", "Roboto", "Montserrat", "Source Sans Pro", "Ubuntu", "Nunito", "Arimo" }
 local WeightOrder = { "Regular", "Medium", "SemiBold", "Bold" }
 
-local Current = table.clone(Themes.Obsidian)
+local function seasonalTheme()
+	local ok, now = pcall(os.date, "*t")
+	if ok and type(now) == "table" and now.month == 12 then return "Christmas" end
+	return nil
+end
+local SeasonalTheme = seasonalTheme()
+local DefaultTheme = SeasonalTheme or "Obsidian"
+local NOBULEM_LOGO_ID = "138831083704120"
+local CHRISTMAS_LOGO_URL = "https://raw.githubusercontent.com/Emplic/nobulem-v3/main/assets/nobulem-christmas.png"
+local CHRISTMAS_LOGO_FILE = "nobulem_assets/nobulem-christmas-v1.png"
+
+local Current = table.clone(Themes[DefaultTheme])
 local Casing = "Lower Case"
 local FontFamily = Fonts["Builder Sans"]
 local FontBoost = { [Fonts["Builder Sans"]] = 1 }
@@ -2277,6 +2293,8 @@ function Window:ApplyTheme(name, silent)
 	end
 	for inst in Bound do refresh(inst, not hidden[inst] and "Soft" or false) end
 	for _, row in self.ThemeRows do row.Color:Set(Current[row.Key], nil, true) end
+	if name == "Christmas" then self:_loadChristmasLogo() end
+	self:_refreshLogo()
 	if not silent then self:Notify(('Applied "%s" theme.'):format(name)) end
 end
 
@@ -3775,6 +3793,7 @@ function Window:BuildSettings(tab)
 	menuBind.OnKeyChanged = function() self.MenuKey = menuBind.Key end
 	menu:Toggle({ Name = "Watermark", Default = true, NoSave = true, Callback = function(value) self.Watermark.Visible = value end })
 	menu:Toggle({ Name = "Hotkey List", Default = true, NoSave = true, Callback = function(value) self.Hotkeys.Visible = value end })
+	menu:Toggle({ Name = "Snowfall", Default = self.SnowLayer ~= nil and self.SnowLayer.Visible, NoSave = true, Callback = function(value) self:SetSnow(value) end })
 	menu:Slider({ Name = "Auto Close Next Execute", Min = 0, Max = 60, Default = readAutoClose(self), Suffix = "s", NoSave = true, Callback = function(value) writeAutoClose(self, value) end })
 	menu:Dropdown({ Name = "Font", Options = FontOrder, Default = "Builder Sans", NoSave = true, Callback = function(value) self:SetFont(value) end })
 	menu:Dropdown({ Name = "Text Weight", Options = WeightOrder, Default = BodyWeight.Name, NoSave = true, Callback = function(value) self:SetTextWeight(value) end })
@@ -3794,7 +3813,7 @@ end
 function Window:_buildWatermark(options)
 	local player = Players.LocalPlayer
 	local frame = new("Frame", { Bg = "Background", Size = Offset(298, 28), Radius = Metrics.FloatRadius, Border = "Outline", Active = true }, self.Screen)
-	makeIcon(frame, self.Logo or "logo", 16, self.LogoColor, "Background", { Position = Offset(8, 6) })
+	self:_trackLogo(makeIcon(frame, self.Logo or "logo", 16, self.LogoColor, "Background", { Position = Offset(8, 6) }))
 	local function text(value, size, weight)
 		return label(frame, { Text = value, TextSize = size, Weight = weight, RowH = 28, W = 10 })
 	end
@@ -3899,7 +3918,110 @@ function Window:Destroy()
 	self.Screen:Destroy()
 end
 
-local Blossom = { Themes = Themes, ThemeOrder = ThemeOrder, Metrics = Metrics, Fonts = Fonts, Current = Current }
+local function customAsset(path)
+	local loader = getcustomasset or getsynasset
+	if typeof(loader) ~= "function" then return nil end
+	local ok, asset = pcall(loader, path)
+	return ok and type(asset) == "string" and asset ~= "" and asset or nil
+end
+
+local ChristmasLogoAsset, ChristmasLogoLoading
+local function christmasLogo(onReady)
+	if ChristmasLogoAsset then return ChristmasLogoAsset end
+	if not hasFileApi() then return nil end
+	local ok, cached = pcall(isfile, CHRISTMAS_LOGO_FILE)
+	if ok and cached then
+		ChristmasLogoAsset = customAsset(CHRISTMAS_LOGO_FILE)
+		return ChristmasLogoAsset
+	end
+	if ChristmasLogoLoading then
+		table.insert(ChristmasLogoLoading, onReady)
+		return nil
+	end
+	ChristmasLogoLoading = { onReady }
+	task.spawn(function()
+		local fetched, body = pcall(function() return game:HttpGet(CHRISTMAS_LOGO_URL) end)
+		local waiting = ChristmasLogoLoading
+		ChristmasLogoLoading = nil
+		if not fetched or type(body) ~= "string" or string.sub(body, 2, 4) ~= "PNG" then return end
+		ensureFolder("nobulem_assets")
+		if not pcall(writefile, CHRISTMAS_LOGO_FILE, body) then return end
+		ChristmasLogoAsset = customAsset(CHRISTMAS_LOGO_FILE)
+		if not ChristmasLogoAsset then return end
+		for _, callback in waiting do task.spawn(callback, ChristmasLogoAsset) end
+	end)
+	return nil
+end
+
+function Window:_trackLogo(icon)
+	local image = icon and (icon.Parts and icon.Parts[1] or icon)
+	if typeof(image) == "Instance" and (image:IsA("ImageLabel") or image:IsA("ImageButton")) then
+		table.insert(self.LogoImages, image)
+	end
+	return icon
+end
+
+function Window:_refreshLogo()
+	if not self.Logo then return end
+	local image = self.Logo
+	if self.ThemeName == "Christmas" and self.ChristmasLogo then image = self.ChristmasLogo end
+	for _, inst in self.LogoImages do
+		if inst.Parent then inst.Image = image end
+	end
+end
+
+function Window:_loadChristmasLogo()
+	if self.ChristmasLogo or not self.Logo or not string.find(self.Logo, NOBULEM_LOGO_ID, 1, true) then return end
+	self.ChristmasLogo = christmasLogo(function(asset)
+		self.ChristmasLogo = asset
+		if self.Screen.Parent ~= nil then self:_refreshLogo() end
+	end)
+end
+
+function Window:_buildSnow(enabled)
+	local layer = new("Frame", { Name = "Snow", Size = Dim2(1, 0, 1, 0), ClipsDescendants = true, ZIndex = 8, Visible = enabled }, self.Root)
+	self.SnowLayer = layer
+	local rng = Random.new()
+	local white = Color3.new(1, 1, 1)
+	local flakes = {}
+	for index = 1, 48 do
+		local size = rng:NextInteger(2, 5)
+		local frame = new("Frame", {
+			Bg = function() return white end, Size = Offset(size, size), Radius = FULL,
+			BackgroundTransparency = 1,
+		}, layer)
+		NoFade[frame] = true
+		table.insert(flakes, {
+			Frame = frame, X = rng:NextNumber(), Y = rng:NextNumber(-20, self.Height),
+			Speed = 14 + size * 7 + rng:NextNumber(0, 10), Sway = rng:NextNumber(4, 14), Rate = rng:NextNumber(0.6, 1.6),
+			Phase = rng:NextNumber(0, math.pi * 2), Base = 0.25 + (5 - size) * 0.1 + rng:NextNumber(0, 0.15),
+		})
+	end
+	local function step(dt)
+		if not layer.Visible or not self.Holder.Visible then return end
+		local alpha = self.Fader.Alpha
+		local area = layer.AbsoluteSize
+		if area.X <= 0 then return end
+		for _, flake in flakes do
+			flake.Y += flake.Speed * dt
+			flake.Phase += flake.Rate * dt
+			if flake.Y > area.Y + 6 then
+				flake.Y = -6
+				flake.X = rng:NextNumber()
+			end
+			flake.Frame.Position = Offset(round(flake.X * area.X + math.sin(flake.Phase) * flake.Sway), round(flake.Y))
+			flake.Frame.BackgroundTransparency = 1 - (1 - flake.Base) * alpha
+		end
+	end
+	Jobs[step] = true
+	table.insert(self.Jobs, step)
+end
+
+function Window:SetSnow(enabled)
+	if self.SnowLayer then self.SnowLayer.Visible = enabled == true end
+end
+
+local Blossom = { Themes = Themes, ThemeOrder = ThemeOrder, Metrics = Metrics, Fonts = Fonts, Current = Current, SeasonalTheme = SeasonalTheme }
 
 local LastWindow
 
@@ -3908,9 +4030,8 @@ function Blossom.new(options)
 	local globalEnv = typeof(getgenv) == "function" and getgenv() or nil
 	local previous = LastWindow or (globalEnv and globalEnv.__BlossomWindow)
 	if previous then pcall(previous.Destroy, previous) end
-	if options.Theme and Themes[options.Theme] then
-		for key, value in Themes[options.Theme] do Current[key] = value end
-	end
+	local startTheme = options.Theme and Themes[options.Theme] and options.Theme or DefaultTheme
+	for key, value in Themes[startTheme] do Current[key] = value end
 	if options.Font then FontFamily = Fonts[options.Font] or options.Font end
 	local minSize = options.MinSize or Vec2(Metrics.MinWindowW, Metrics.MinWindowH)
 	minSize = Vec2(minSize.X - minSize.X % 2, minSize.Y - minSize.Y % 2)
@@ -3922,7 +4043,7 @@ function Blossom.new(options)
 		Title = options.Title or "Blossom", Tabs = {}, Sections = {}, Columns = {}, Index = {}, Binds = {}, Colors = {}, Flags = {},
 		ThemeRows = {}, HotkeyEntries = {}, HotkeyOrder = {}, WheelBlockers = setmetatable({}, { __mode = "k" }), NotifyStack = {}, Connections = {}, Jobs = {}, Moved = {}, PendingThemeKeys = {}, FlagOwners = {},
 		ThemeClock = 0, SidebarY = Metrics.FirstCategory, SidebarHasTabs = false, SidebarAfterCategory = false,
-		Visible = true, ThemeName = options.Theme or "Obsidian", ConfigFolder = options.ConfigFolder or "Blossom", CloudUrl = options.CloudUrl, ManualAutoload = options.ManualAutoload == true, MenuKey = options.MenuKey or Enum.KeyCode.Delete,
+		Visible = true, ThemeName = startTheme, LogoImages = {}, ConfigFolder = options.ConfigFolder or "Blossom", CloudUrl = options.CloudUrl, ManualAutoload = options.ManualAutoload == true, MenuKey = options.MenuKey or Enum.KeyCode.Delete,
 		LastPopupTime = 0, DropdownClosedAt = 0,
 	}, Window)
 	if options.Logo then
@@ -3932,6 +4053,7 @@ function Blossom.new(options)
 	else
 		win.LogoColor = "Accent"
 	end
+	if startTheme == "Christmas" then win:_loadChristmasLogo() end
 	ensureLoop()
 	LastWindow, Focus = win, win
 	if globalEnv then globalEnv.__BlossomWindow = win end
@@ -3957,7 +4079,7 @@ function Blossom.new(options)
 	win.Sidebar = sidebar
 	local logoSize = options.Logo and 26 or 20
 	local logoX = options.Logo and Metrics.Pad + 2 or Metrics.Pad * 2
-	makeIcon(sidebar, win.Logo or "logo", logoSize, win.LogoColor, "Background", { Position = Offset(logoX, 25 - logoSize / 2) })
+	win:_trackLogo(makeIcon(sidebar, win.Logo or "logo", logoSize, win.LogoColor, "Background", { Position = Offset(logoX, 25 - logoSize / 2) }))
 	local titleX = logoX + logoSize + 8
 	local titleW = Metrics.SidebarW - titleX - Metrics.Pad
 	local title = label(sidebar, { Text = win.Title, TextSize = 16, Weight = Enum.FontWeight.Bold, X = titleX, Y = 11, RowH = 28, W = titleW })
@@ -4003,6 +4125,7 @@ function Blossom.new(options)
 	win.Dropdowns = new("Frame", { Name = "Dropdowns", Size = Dim2(1, 0, 1, 0), ZIndex = 45 }, screen)
 	win.Notifications = new("Frame", { Name = "Notifications", Position = Offset(16, 16), Size = Offset(600, 600), ZIndex = 50 }, screen)
 
+	win:_buildSnow(options.Snow == nil and startTheme == "Christmas" or options.Snow == true)
 	win:_buildWatermark(options)
 	win:_buildHotkeys()
 	win:_buildKeybindMenu()
@@ -4011,6 +4134,7 @@ function Blossom.new(options)
 	if options.Resizable ~= false then win:_buildResize() end
 	win:_placeOverlays()
 	win.WatermarkLayout()
+	win:_refreshLogo()
 	table.insert(win.Connections, screen:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() win:_placeOverlays() end))
 
 	win:_makeDraggable(root, holder, function(point) return not win:_overControl(point) end)
@@ -5058,7 +5182,7 @@ function Blossom.Obsidian(defaults)
 		local build = defaults.Build or info.Footer or ""
 		win = Blossom.new({
 			Title = defaults.Title or info.Title or "Blossom", Logo = defaults.Logo or info.Icon,
-			Script = defaults.Script or info.Title or "Blossom", Build = build, Theme = defaults.Theme,
+			Script = defaults.Script or info.Title or "Blossom", Build = build, Theme = defaults.Theme, Snow = defaults.Snow,
 			ConfigFolder = defaults.ConfigFolder, CloudUrl = defaults.CloudUrl, ManualAutoload = true, MenuKey = parseKey(defaults.MenuKey),
 			Size = Vector2.new(width, height), MinSize = Vector2.new(math.min(520, width), math.min(380, height)),
 		})
@@ -5114,6 +5238,8 @@ function Blossom.Obsidian(defaults)
 				Image = win.Logo or "", ScaleType = Enum.ScaleType.Fit, Radius = 8, Border = "Outline", ZIndex = 60,
 			}, win.Screen)
 			if win.Logo then
+				win:_trackLogo(button)
+				win:_refreshLogo()
 				new("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6), PaddingTop = UDim.new(0, 6), PaddingBottom = UDim.new(0, 6) }, button)
 			else
 				makeIcon(button, "logo", 24, "Accent", "Background", { Position = Offset(10, 10) })
