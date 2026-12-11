@@ -3954,7 +3954,8 @@ local function christmasLogo(onReady)
 end
 
 function Window:_trackLogo(icon)
-	local image = icon and (icon.Parts and icon.Parts[1] or icon)
+	local image = icon
+	if type(icon) == "table" then image = icon.Parts and icon.Parts[1] end
 	if typeof(image) == "Instance" and (image:IsA("ImageLabel") or image:IsA("ImageButton")) then
 		table.insert(self.LogoImages, image)
 	end
