@@ -2795,6 +2795,20 @@ local function paneButton(parent, text, accent)
 	return button
 end
 
+function Window:CreatePane()
+	return self:_buildPane()
+end
+
+function Window:GetKit()
+	return {
+		New = new, Bind = bind, Label = label, CenteredLabel = centeredLabel, Button = paneButton,
+		Icon = function(parent, name, ...) return makeIcon(parent, pickIcon(name), ...) end,
+		Card = function(parent, x, y, width, icon, ...) return paneCard(parent, x, y, width, pickIcon(icon), ...) end,
+		Gradient = addGradient, Interactive = interactive, Animate = animate, Touch = touchOnly, Metrics = Metrics,
+		Theme = function() return Current end,
+	}
+end
+
 function Window:_itemValue(item)
 	local object = self.FlagOwners[item]
 	if not object or item.Kind == "Textbox" or item.Kind == "Button" then return nil end
