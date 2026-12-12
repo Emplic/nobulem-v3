@@ -185,6 +185,7 @@ local LuarmorScriptIds = {
     BloxNGNativeSoutherner = "628ab073440911e0d15ac265b62e03b1",
     MurderersVsSheriffsRagdollSoccer = "9bd2951bfda55427d054c59520c76a78",
     RobRushDandysWorld = "e0bc235c8c80ac937a30bb3be0b817cc",
+    LinkStartVoxSeas = "400dd19aff8c647a5464a71e5857c6ea",
 }
 local LuarmorAdUrls = {
     Linkvertise = "https://ads.luarmor.net/get_key?for=Linkvertise-WNOSNrUbmMHZ",
@@ -206,6 +207,7 @@ local RenpoSnipeForAnimalsScriptId = LuarmorScriptIds.RenpoSnipeForAnimals or ""
 local BeeSwarmAnimePixelLegendsScriptId = LuarmorScriptIds.BeeSwarmAnimePixelLegends or LuarmorScriptIds.BeeSwarm or ""
 local BloxNGNativeSouthernerScriptId = LuarmorScriptIds.BloxNGNativeSoutherner or ""
 local RobRushDandysWorldScriptId = LuarmorScriptIds.RobRushDandysWorld or ""
+local LinkStartVoxSeasScriptId = LuarmorScriptIds.LinkStartVoxSeas or ""
 local MurderersVsSheriffsRagdollSoccerScriptId = LuarmorScriptIds.MurderersVsSheriffsRagdollSoccer or ""
 
 local Games = {
@@ -363,7 +365,7 @@ local Games = {
         UniverseId      = 7174773198,
         GameName        = "Vox Seas",
         SaveFile        = "nobulem_key.txt",
-        LuarmorScriptId = LuarmorScriptIds.VoxSeas or "",
+        LuarmorScriptId = LinkStartVoxSeasScriptId ~= "" and LinkStartVoxSeasScriptId or LuarmorScriptIds.VoxSeas or "",
         GetKeyUrl       = LuarmorAdUrls.VoxSeas or LuarmorAdUrls.Default or "",
     },
     {
@@ -396,6 +398,14 @@ local Games = {
         SaveFile        = "nobulem_key.txt",
         LuarmorScriptId = MurderersVsSheriffsRagdollSoccerScriptId,
         GetKeyUrl       = LuarmorAdUrls.MurderersVsSheriffs or LuarmorAdUrls.Default or "",
+    },
+    {
+        PlaceIds        = { 126607615038559, 79696697291467, 95274786237968, 79592993776638, 111863299469979 },
+        UniverseId      = 10773025436,
+        GameName        = "Link Start",
+        SaveFile        = "nobulem_key.txt",
+        LuarmorScriptId = LinkStartVoxSeasScriptId,
+        GetKeyUrl       = LuarmorAdUrls.LinkStart or LuarmorAdUrls.Default or "",
     },
     {
         PlaceIds        = { 134478737307892, 106029229464386 },
