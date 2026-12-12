@@ -592,7 +592,7 @@ local function covered(inst, point)
 	end
 	local popup = win.ActivePopup
 	if popup and inside(popup.Frame, point) and not inst:IsDescendantOf(popup.Frame) then return true end
-	if win.Search and win.Search.Open and not inst:IsDescendantOf(win.Search.Overlay) then return true end
+	if win.ActivePane and win.Pages and inst:IsDescendantOf(win.Pages) then return true end
 	return false
 end
 
@@ -1233,8 +1233,14 @@ function Section:Toggle(options)
 	render(false)
 	syncHotkey()
 	local flag = register(self, toggle, options, item)
-	if flag and toggle.Keybind then win.Flags[flag .. "/Key"] = toggle.Keybind end
-	if flag and toggle.Color then win.Flags[flag .. "/Color"] = toggle.Color end
+	if flag and toggle.Keybind then
+		win.Flags[flag .. "/Key"] = toggle.Keybind
+		toggle.Keybind.Owner, toggle.Keybind.Suffix = item, "Key"
+	end
+	if flag and toggle.Color then
+		win.Flags[flag .. "/Color"] = toggle.Color
+		toggle.Color.Owner, toggle.Color.Suffix = item, "Color"
+	end
 	return toggle
 end
 
@@ -1424,6 +1430,7 @@ function Section:Slider(options)
 		return math.clamp(floor(value / step + 0.5) * step, minimum, maximum)
 	end
 
+	function slider.Format(value) return formatNumber(value, decimals) .. suffix end
 	function slider:Set(value, silent, animated)
 		value = slider.Normalize(value)
 		local changed = value ~= slider.Value
@@ -1481,6 +1488,9 @@ function Section:RangeSlider(options)
 		place(fill, "Size", Dim2(0, high - low, 1, 0), animated, "Follow")
 	end
 
+	function range.Format(value)
+		return formatNumber(value[1], decimals) .. suffix .. " - " .. formatNumber(value[2], decimals) .. suffix
+	end
 	function range:Set(value, silent, animated)
 		range.Value = { math.min(value[1], value[2]), math.max(value[1], value[2]) }
 		setText(lowText, formatNumber(range.Value[1], decimals) .. suffix)
@@ -2033,7 +2043,7 @@ function Tab:Section(options)
 	bind(stroke, "Color", function() return section and section.Dragging and Current.Accent or Current.Outline end)
 	local body = new("Frame", { Position = Offset(Metrics.Pad - 1, -1), Size = Dim2(1, -(Metrics.Pad - 1) * 2, 1, 2) }, card)
 	section = setmetatable({
-		Window = win, Tab = self, Column = column, Name = options.Name, Root = root, Card = card, Body = body,
+		Window = win, Tab = self, Column = column, Name = options.Name, IconName = pickIcon(options.Icon) or "cube", Root = root, Card = card, Body = body,
 		Items = {}, HeaderH = headerH, TotalH = headerH, CardH = 0, Y = 0, Dragging = false, Dropping = false, Title = title,
 	}, Section)
 	table.insert(column.Sections, section)
@@ -2085,7 +2095,8 @@ function Window:Tab(options)
 	local isActive = function() return self.CurrentTab == tab end
 	local color = function() return (isActive() or hovering) and Current.Text or Current.InactiveText end
 	local hole = function() return isActive() and Current.Inline or Current.Background end
-	tab.Icon = makeIcon(button, pickIcon(options.Icon) or "cube", 16, color, hole, { Position = Offset(6, 6) })
+	tab.IconName = pickIcon(options.Icon) or "cube"
+	tab.Icon = makeIcon(button, tab.IconName, 16, color, hole, { Position = Offset(6, 6) })
 	tab.Label = label(button, { Text = options.Name, X = 33, TextSize = 13, RowH = Metrics.TabH, Fg = color, Right = 6, Truncate = Enum.TextTruncate.AtEnd })
 	tab.LabelY = tab.Label.Position.Y.Offset
 
@@ -2154,6 +2165,7 @@ function Window:RefreshDependencies()
 end
 
 function Window:SelectTab(tab, instant)
+	self:ClosePane()
 	if self.CurrentTab == tab then return end
 	local previous = self.CurrentTab
 	self.CurrentTab = tab
@@ -2389,11 +2401,6 @@ function Window:_clamped(target, x, y)
 	return Offset(round(left + anchor.X * size.X), round(top + anchor.Y * size.Y))
 end
 
-function Window:_modalPosition(offsetY)
-	return Offset(floor((self.Width - 420) / 2), floor((self.Height - 340) / 2) + offsetY)
-end
-
--- Sizes stay even so a centre anchor still lands on whole pixels.
 local function evenClamp(value, minimum, maximum)
 	local clamped = math.clamp(floor(value), minimum, math.max(minimum, maximum))
 	return clamped - clamped % 2
@@ -2422,7 +2429,7 @@ function Window:_applySize(width, height)
 		end
 	end
 	for _, job in self.ResizeJobs do job() end
-	if self.Search and not self.Search.Open then self.Search.Modal.Position = self:_modalPosition(0) end
+	if self.ActivePane then self.ActivePane.Render() end
 end
 
 -- Resizes from code, keeping the window's top-left corner where it is.
@@ -2436,7 +2443,6 @@ function Window:SetSize(width, height)
 end
 
 function Window:_beginResize(axisX, axisY, onEnd)
-	if self.Search.Open then return end
 	self:CloseFloating()
 	local start, startW, startH = mousePos(), self.Width, self.Height
 	local minHeight = self:_minHeight()
@@ -2491,7 +2497,7 @@ end
 
 -- Input can reach the window background through anything above it, so check the pointer directly.
 function Window:_overControl(point)
-	if self.Search.Open then return true end
+	if self.ActivePane and inside(self.ActivePane.Frame, point) then return true end
 	if self.OpenDropdown and inside(self.OpenDropdown.Panel, point) then return true end
 	if self.ActivePopup and inside(self.ActivePopup.Frame, point) then return true end
 	if inside(self.SearchButton, point) then return true end
@@ -2692,159 +2698,345 @@ function Window:_buildPicker()
 	picker.OnClose = function() picker.Animation:Toggle(false) end
 end
 
+local function shortText(value, limit)
+	local text = tostring(value)
+	return #text > limit and string.sub(text, 1, limit - 3) .. "..." or text
+end
+
+local function configText(object, value)
+	if object.Swatch then return "#" .. value[1]:ToHex() end
+	if object.Chip then
+		if not value[1] then return "Unbound" end
+		return value[1].Name .. (value[2] == "Hold" and " (Hold)" or "")
+	end
+	if object.Format and value ~= nil then return object.Format(value) end
+	if type(value) == "boolean" then return value and "On" or "Off" end
+	if type(value) == "table" then return #value > 0 and table.concat(value, ", ") or "None" end
+	if value == nil or value == "" then return "None" end
+	return tostring(value)
+end
+
+local function touchOnly()
+	return UserInputService.TouchEnabled and not UserInputService.MouseEnabled
+end
+
+function Window:_buildPane()
+	local frame = new("TextButton", { Name = "Pane", Bg = "Tab", Size = Dim2(1, 0, 1, 0), Radius = Metrics.WindowRadius, Visible = false, ZIndex = 6 }, self.Content)
+	new("Frame", { Bg = "Tab", Size = Dim2(0, 12, 1, 0) }, frame)
+	local pane = { Frame = frame }
+	pane.Top = new("Frame", { Size = Dim2(1, 0, 0, 0), ZIndex = 2 }, frame)
+	pane.Scroll = new("ScrollingFrame", {
+		CanvasSize = Offset(0, 0), ScrollBarThickness = 2, ScrollingDirection = Enum.ScrollingDirection.Y,
+		ClipsDescendants = true, ElasticBehavior = Enum.ElasticBehavior.WhenScrollable,
+	}, frame)
+	bind(pane.Scroll, "ScrollBarImageColor3", "Outline")
+	function pane.Render() end
+	function pane.Layout(topH)
+		local bottom = 1
+		if UserInputService.OnScreenKeyboardVisible then
+			local edge = frame.AbsolutePosition.Y + frame.AbsoluteSize.Y
+			bottom = math.clamp(edge - UserInputService.OnScreenKeyboardPosition.Y, 1, math.max(1, self.Height - topH - 60))
+		end
+		pane.Top.Size = Dim2(1, 0, 0, topH)
+		pane.Scroll.Position = Offset(0, topH)
+		pane.Scroll.Size = Dim2(1, -2, 1, -(topH + bottom))
+	end
+	function pane.Clear()
+		for _, child in pane.Scroll:GetChildren() do child:Destroy() end
+	end
+	return pane
+end
+
+function Window:OpenPane(pane)
+	if self.ActivePane == pane then return end
+	self:ClosePane()
+	self:CloseFloating()
+	self.ActivePane = pane
+	pane.Frame.Visible = true
+	self.Pages.Visible = false
+	pane.Render()
+	pane.Top.Position, pane.Scroll.CanvasPosition = Offset(0, 8), Vec2(0, 0)
+	animate(pane.Top, "Position", Offset(0, 0), "Soft")
+end
+
+function Window:ClosePane()
+	local pane = self.ActivePane
+	if not pane then return end
+	self.ActivePane = nil
+	pane.Frame.Visible = false
+	self.Pages.Visible = true
+	self.Veil.BackgroundTransparency = 0
+	animate(self.Veil, "BackgroundTransparency", 1, "Soft")
+	if pane.OnClose then pane.OnClose() end
+end
+
+local function paneCard(parent, x, y, width, icon, title, detail)
+	makeIcon(parent, icon, 16, "InactiveText", "Tab", { Position = Offset(x, y) })
+	local side = detail and floor(width * 0.4) or 0
+	label(parent, { Fg = "InactiveText", Text = title, X = x + 27, Y = y, W = width - 27 - side, Truncate = Enum.TextTruncate.AtEnd })
+	if detail then
+		local text = label(parent, { Fg = "InactiveText", Text = detail, TextSize = 11, X = x + width - side, Y = y, W = side - 2, Truncate = Enum.TextTruncate.AtEnd })
+		text.TextXAlignment = Enum.TextXAlignment.Right
+	end
+	return new("Frame", {
+		Bg = "Inline", Position = Offset(x + 1, y + Metrics.HeaderH + 1), Size = Offset(width - 2, 0), Radius = Metrics.CardRadius, Border = "Outline",
+	}, parent)
+end
+
+local function paneButton(parent, text, accent)
+	local height = touchOnly() and 34 or Metrics.ButtonH
+	local button = new("TextButton", { Size = Offset(60, height - 2), Radius = Metrics.Radius, Border = "Outline", BackgroundTransparency = 0 }, parent)
+	if accent then bind(button, "BackgroundColor3", "Accent") else interactive(button, "Element", "HoveredElement", "Inline") end
+	addGradient(button)
+	centeredLabel(button, 60, { Text = text, TextSize = 13, RowH = height - 2, Fg = accent and function()
+		local color = Current.Accent
+		return color.R * 0.299 + color.G * 0.587 + color.B * 0.114 > 0.62 and Color3.new(0, 0, 0) or Color3.new(1, 1, 1)
+	end or "Text" })
+	return button
+end
+
+function Window:_itemValue(item)
+	local object = self.FlagOwners[item]
+	if not object or item.Kind == "Textbox" or item.Kind == "Button" then return nil end
+	local ok, text = pcall(function()
+		if object.Swatch then return object.Value end
+		if object.Chip then return keyName(object.Key) end
+		if object.Multi then
+			local count, last = 0, nil
+			for option, enabled in object.Value do
+				if enabled then count, last = count + 1, option end
+			end
+			return count == 0 and "None" or count == 1 and tostring(last) or count .. " selected"
+		end
+		return configText(object, object.Value)
+	end)
+	return ok and text or nil
+end
+
 function Window:_buildSearch()
-	local width, height, pad = 420, 340, Metrics.Pad
-	local overlay = new("TextButton", {
-		BackgroundTransparency = 0.45, BackgroundColor3 = Color3.new(0, 0, 0), Size = Dim2(1, 0, 1, 0), Visible = false,
-		ZIndex = 20, Radius = Metrics.WindowRadius,
-	}, self.Root)
-	local modal = new("TextButton", {
-		Bg = "Background", Position = self:_modalPosition(0), Size = Offset(width, height), Radius = Metrics.WindowRadius, Border = "Outline",
-	}, overlay)
-	local title = label(modal, { Text = "Search", TextSize = 14, Weight = Enum.FontWeight.SemiBold, X = pad * 2, Y = pad + 2, RowH = 20 })
-	local field = new("Frame", { Bg = "Inline", Position = Offset(pad * 2 + 1, 43), Size = Offset(width - pad * 4 - 2, 34), Radius = Metrics.PillRadius, Border = "Outline" }, modal)
-	makeIcon(field, "search", 14, "InactiveText", "Inline", { Position = Offset(10, 10) })
+	local pane = self:_buildPane()
+	local touch = touchOnly()
+	local fieldH = touch and 36 or 30
+	local topH = Metrics.Pad + fieldH + Metrics.Pad
+	local field = new("Frame", { Bg = "Element", Position = Offset(Metrics.Pad + 1, Metrics.Pad + 1), Size = Dim2(1, -Metrics.Pad * 2 - 2, 0, fieldH - 2), Radius = Metrics.Radius, Border = "Outline" }, pane.Top)
+	addGradient(field)
+	makeIcon(field, "search", 14, "InactiveText", "Element", { Position = Offset(9, floor((fieldH - 16) / 2)) })
 	local box = new("TextBox", {
-		Fg = "Text", PlaceholderText = "Type to search...", Position = Offset(34, capOffset(34, 13)), Size = Dim2(1, -45, 0, 20), ClearTextOnFocus = false,
+		Fg = "Text", PlaceholderText = "Search", TextSize = 13, ClearTextOnFocus = false, ClipsDescendants = true,
+		Position = Offset(32, 0), Size = Dim2(1, -32 - fieldH, 1, 0), TextYAlignment = Enum.TextYAlignment.Center,
 	}, field)
 	bind(box, "PlaceholderColor3", "InactiveText")
-	local results = new("ScrollingFrame", {
-		Position = Offset(pad * 2, 88), Size = Offset(width - pad * 4 + 6, height - 88 - pad), CanvasSize = Offset(0, 0),
-		ScrollBarThickness = 2, ScrollBarImageTransparency = 0,
-	}, modal)
-	bind(results, "ScrollBarImageColor3", "Accent")
-
-	local noResults = centeredLabel(modal, width, { Fg = "InactiveText", Text = "No results", Y = 170 })
-	noResults.Visible = false
-	local search = { Overlay = overlay, Modal = modal, Fader = newFader(overlay), Open = false, Rows = {}, Dirty = false, Box = box, Order = {} }
+	local clear = new("TextButton", { AnchorPoint = Vec2(1, 0), Position = Dim2(1, 0, 0, 0), Size = Offset(fieldH, fieldH - 2) }, field)
+	local clearHover = false
+	local clearIcon = makeIcon(clear, "cross", 10, function() return clearHover and Current.Text or Current.InactiveText end, "Element", { Position = Offset(floor((fieldH - 10) / 2), floor((fieldH - 12) / 2)) })
+	hoverable(clear, function() clearHover = true; clearIcon.Update() end, function() clearHover = false; clearIcon.Update() end)
+	local empty = new("TextLabel", {
+		Fg = "InactiveText", Text = "", TextSize = 13, Position = Offset(Metrics.Pad, topH + 28), Size = Dim2(1, -Metrics.Pad * 2, 0, 20),
+		TextXAlignment = Enum.TextXAlignment.Center, TextTruncate = Enum.TextTruncate.AtEnd, Visible = false,
+	}, pane.Frame)
+	local search = { Pane = pane, Overlay = pane.Frame, Open = false, Dirty = false, Box = box, Order = {}, Selected = 0 }
 
 	local function goTo(entry)
 		self:CloseSearch()
 		local section = entry.Section or entry
 		self:SelectTab(section.Tab)
-		section.Column:ScrollTo(section.Y + (entry.Section and section.HeaderH + entry.Y or 0) - 40)
-		if entry.Frame then
+		local item = entry.Section and entry.Visible and entry or nil
+		section.Column:ScrollTo(section.Y + (item and section.HeaderH + item.Y or 0) - 40)
+		if item then
 			local flash = new("Frame", {
 				Bg = "Accent", BackgroundTransparency = 0.7, Position = Offset(-6, -3), Size = Dim2(1, 12, 1, 6), Radius = Metrics.Radius, ZIndex = 0,
-			}, entry.Frame)
+			}, item.Frame)
 			task.delay(0.2, function()
 				animate(flash, "BackgroundTransparency", 1, "Soft", { Done = function() flash:Destroy() end })
 			end)
 		end
 	end
 
-	local function retire(row)
-		row.Retired = true
-		row.Frame:Destroy()
+	local function selectRow(index, scroll)
+		local previous, row = search.Order[search.Selected], search.Order[index]
+		if previous then previous.Back.Visible = false end
+		search.Selected = row and index or 0
+		if not row then return end
+		row.Back.Visible = true
+		if scroll then
+			local view = pane.Scroll.AbsoluteSize.Y
+			local y = pane.Scroll.CanvasPosition.Y
+			pane.Scroll.CanvasPosition = Vec2(0, math.clamp(y, math.max(0, row.Y + 34 - view), math.max(0, row.Y - 34)))
+		end
 	end
 
-	local function makeRow(entry, name, sub, y)
-		local frame = new("TextButton", {
-			Bg = "HoveredElement", BackgroundTransparency = 1, Position = Offset(10, y), Size = Offset(width - pad * 4, 44), Radius = Metrics.Radius,
-		}, results)
-		NoFade[frame] = true
-		local row = { Frame = frame, Y = y, Retired = false }
-		row.Bar = new("Frame", { Bg = "Accent", BackgroundTransparency = 1, Position = Offset(4, 8), Size = Offset(3, 28), Radius = Metrics.SmallRadius }, frame)
-		row.Name = label(frame, { Text = name, TextSize = 13, X = 14, Y = 5, RowH = 18, TextTransparency = 1, Right = 10, Truncate = Enum.TextTruncate.AtEnd })
-		row.Sub = label(frame, { Fg = "InactiveText", Text = sub, TextSize = 11, X = 14, Y = 22, RowH = 16, TextTransparency = 1, Right = 10, Truncate = Enum.TextTruncate.AtEnd })
-		hoverable(frame, function() animate(frame, "BackgroundTransparency", 0.4, "Fast") end, function() animate(frame, "BackgroundTransparency", 1, "Fast") end)
-		frame.MouseButton1Click:Connect(function() goTo(entry) end)
-		return row
-	end
-
-	-- Rows are matched to results and reused, so a keystroke only touches what actually changed.
-	local function sync()
-		local text = box.Text
-		setText(title, text ~= "" and text or "Search")
-		setText(self.SearchLabel, text ~= "" and text or "Search...")
-		local wanted, order = {}, {}
-		if text ~= "" then
-			local needle = string.lower(text)
-			local function add(entry, name, sub)
-				if #order < 30 and name and string.find(string.lower(name), needle, 1, true) then
-					wanted[entry] = true
-					table.insert(order, { entry, name, sub })
+	local function collect(query)
+		local groups = {}
+		if query == "" then
+			for _, tab in self.Tabs do
+				local group = { Icon = tab.IconName, Title = tab.Name, Rows = {} }
+				for _, section in self.Sections do
+					if section.Tab == tab then table.insert(group.Rows, { Name = section.Name, Entry = section }) end
+				end
+				if #group.Rows > 0 then table.insert(groups, group) end
+			end
+			return groups
+		end
+		local words, owned = {}, {}
+		for word in query:gmatch("%S+") do table.insert(words, word) end
+		local function matches(text)
+			for _, word in words do
+				if not text:find(word, 1, true) then return false end
+			end
+			return true
+		end
+		for _, item in self.Index do
+			local list = owned[item.Section]
+			if not list then list = {}; owned[item.Section] = list end
+			table.insert(list, item)
+		end
+		for order, section in self.Sections do
+			local sectionName = string.lower(section.Name or "")
+			local path = string.lower(section.Tab.Name or "") .. " " .. sectionName .. " "
+			local group = { Icon = section.IconName, Title = section.Name, Detail = section.Tab.Name, Rows = {}, Order = order, Rank = matches(sectionName) and 2 or 5 }
+			for _, item in owned[section] or {} do
+				local name = string.lower(item.Name)
+				if matches(path .. name) then
+					local at = name:find(query, 1, true)
+					local rank = name == query and 1 or at == 1 and 2 or at and 3 or matches(name) and 4 or 5
+					group.Rank = math.min(group.Rank, rank)
+					table.insert(group.Rows, { Name = item.Name, Entry = item, Value = self:_itemValue(item), Rank = rank, Order = #group.Rows })
 				end
 			end
-			for _, section in self.Sections do
-				add(section, section.Name, section.Tab.Name .. " / " .. section.Name .. "  \u{00B7}  Section")
-			end
-			for _, item in self.Index do
-				add(item, item.Name, item.Section.Tab.Name .. " / " .. item.Section.Name .. "  \u{00B7}  " .. item.Kind)
-			end
-		end
-		for entry, row in search.Rows do
-			if not wanted[entry] then
-				search.Rows[entry] = nil
-				retire(row)
-			end
-		end
-		local fresh = 0
-		for index, data in order do
-			local entry, y = data[1], (index - 1) * 48
-			local row = search.Rows[entry]
-			if row then
-				row.Y = y
-				animate(row.Frame, "Position", Offset(0, y), "Smooth")
-			else
-				row = makeRow(entry, data[2], data[3], y)
-				search.Rows[entry] = row
-				fresh += 1
-				task.delay(math.min(fresh, 8) * 0.025, function()
-					if row.Retired then return end
-					animate(row.Frame, "Position", Offset(0, row.Y), "Smooth")
-					animate(row.Bar, "BackgroundTransparency", 0, "Smooth")
-					animate(row.Name, "TextTransparency", 0, "Smooth")
-					animate(row.Sub, "TextTransparency", 0, "Smooth")
+			if #group.Rows == 0 and matches(path) then table.insert(group.Rows, { Name = section.Name, Entry = section, Rank = 5, Order = 0 }) end
+			if #group.Rows > 0 then
+				table.sort(group.Rows, function(a, b)
+					if a.Rank == b.Rank then return a.Order < b.Order end
+					return a.Rank < b.Rank
 				end)
+				table.insert(groups, group)
 			end
 		end
-		results.CanvasSize = Offset(0, #order * 48)
-		search.Order = order
-		noResults.Visible = text ~= "" and #order == 0
+		table.sort(groups, function(a, b)
+			if a.Rank == b.Rank then return a.Order < b.Order end
+			return a.Rank < b.Rank
+		end)
+		return groups
 	end
 
-	box:GetPropertyChangedSignal("Text"):Connect(function() search.Dirty = true end)
+	local function sync()
+		search.Dirty = false
+		if not search.Open then return end
+		pane.Clear()
+		pane.Layout(topH)
+		local query = string.lower(box.Text):match("^%s*(.-)%s*$")
+		local groups = collect(query)
+		local rowH = touch and 32 or 22
+		local pad = touch and 4 or 7
+		local width, heights, left = self.ColumnW, { 0, 0 }, 60
+		search.Order, search.Selected = {}, 0
+		for _, group in groups do
+			if left <= 0 then break end
+			local side = heights[2] < heights[1] and 2 or 1
+			local x, y = Metrics.Pad + (side - 1) * (width + Metrics.Pad), heights[side]
+			local count = math.min(#group.Rows, left)
+			left -= count
+			local card = paneCard(pane.Scroll, x, y, width, group.Icon, group.Title, group.Detail)
+			local height = count * rowH + pad * 2
+			card.Size = Offset(width - 2, height - 2)
+			for index = 1, count do
+				local data = group.Rows[index]
+				local hit = new("TextButton", { Position = Offset(4, pad - 1 + (index - 1) * rowH), Size = Dim2(1, -8, 0, rowH) }, card)
+				local row = { Entry = data.Entry, Y = y + Metrics.HeaderH + pad + (index - 1) * rowH }
+				row.Back = new("Frame", { Bg = "HoveredElement", Size = Dim2(1, 0, 1, 0), Radius = Metrics.Radius, Visible = false }, hit)
+				local value, side2 = data.Value, 5
+				if typeof(value) == "Color3" then
+					new("Frame", { BackgroundColor3 = value, BackgroundTransparency = 0, AnchorPoint = Vec2(1, 0), Position = Dim2(1, -6, 0, floor((rowH - 12) / 2)), Size = Offset(12, 12), Radius = Metrics.Radius, Border = "Outline" }, hit)
+					side2 = 26
+				elseif value then
+					side2 = floor(width * 0.36)
+					local text = label(hit, { Fg = "InactiveText", Text = value, TextSize = 12, RowH = rowH, X = width - 10 - side2, W = side2 - 6, Truncate = Enum.TextTruncate.AtEnd })
+					text.TextXAlignment = Enum.TextXAlignment.Right
+				end
+				label(hit, { Text = data.Name, X = 5, RowH = rowH, Right = side2 + 4, Truncate = Enum.TextTruncate.AtEnd })
+				table.insert(search.Order, row)
+				local position = #search.Order
+				hit.MouseMoved:Connect(function()
+					if search.Open and search.Selected ~= position and not touch then selectRow(position, false) end
+				end)
+				hit.MouseButton1Click:Connect(function()
+					if search.Open then goTo(row.Entry) end
+				end)
+			end
+			heights[side] = y + Metrics.HeaderH + height + Metrics.SectionGap
+		end
+		pane.Scroll.CanvasSize = Offset(0, math.max(heights[1], heights[2]))
+		pane.Scroll.CanvasPosition = Vec2(0, 0)
+		empty.Visible = #search.Order == 0
+		setText(empty, ('Nothing found for "%s"'):format(shortText(box.Text, 40)))
+		if query ~= "" and not touch then selectRow(1, false) end
+	end
+	pane.Render = sync
+	pane.OnClose = function()
+		search.Open = false
+		if box:IsFocused() then box:ReleaseFocus() end
+		pane.Clear()
+		search.Order, search.Selected = {}, 0
+	end
+
+	clear.MouseButton1Click:Connect(function()
+		if box.Text == "" then self:CloseSearch() return end
+		box.Text = ""
+		box:CaptureFocus()
+	end)
+	local stroke = field:FindFirstChildOfClass("UIStroke")
+	bind(stroke, "Color", function() return box:IsFocused() and Current.Accent or Current.Outline end)
+	box.Focused:Connect(function() animate(stroke, "Color", Current.Accent, "Fast") end)
+	box:GetPropertyChangedSignal("Text"):Connect(function() search.Dirty = search.Open end)
+	table.insert(self.Connections, UserInputService:GetPropertyChangedSignal("OnScreenKeyboardVisible"):Connect(function()
+		if search.Open then pane.Layout(topH) end
+	end))
+	table.insert(self.Connections, UserInputService.InputBegan:Connect(function(input)
+		if not search.Open or not self.Visible then return end
+		local key = input.KeyCode
+		if key == Enum.KeyCode.Escape then self:CloseSearch() return end
+		if key ~= Enum.KeyCode.Down and key ~= Enum.KeyCode.Up then return end
+		if search.Dirty then sync() end
+		local total = #search.Order
+		if total > 0 then
+			local step = key == Enum.KeyCode.Down and 1 or -1
+			selectRow(search.Selected == 0 and (step == 1 and 1 or total) or (search.Selected - 1 + step) % total + 1, true)
+		end
+	end))
 	box.FocusLost:Connect(function(enterPressed)
+		animate(stroke, "Color", Current.Outline, "Fast")
+		if not search.Open then return end
 		if UserInputService:IsKeyDown(Enum.KeyCode.Escape) then
 			self:CloseSearch()
-		elseif enterPressed then
-			if search.Dirty then
-				search.Dirty = false
-				sync()
-			end
-			if search.Order[1] then goTo(search.Order[1][1]) end
+		elseif enterPressed and not touch then
+			if search.Dirty then sync() end
+			local selected = search.Order[search.Selected]
+			if selected then goTo(selected.Entry) else box:CaptureFocus() end
 		end
 	end)
-	overlay.MouseButton1Click:Connect(function() self:CloseSearch() end)
 	search.Sync = sync
 	self.Search = search
 end
 
 function Window:OpenSearch()
 	local search = self.Search
-	if search.Open then return end
+	if search.Open then search.Box:CaptureFocus() return end
+	self:ClosePane()
+	search.Box.Text = ""
 	search.Open = true
-	self:CloseFloating()
-	search.Modal.Position = self:_modalPosition(10)
-	animate(search.Modal, "Position", self:_modalPosition(0), "Smooth")
-	search.Fader:Show()
+	self:OpenPane(search.Pane)
 	search.Box:CaptureFocus()
 end
 
 function Window:CloseSearch()
-	local search = self.Search
-	if not search.Open then return end
-	search.Open = false
-	search.Box:ReleaseFocus()
-	animate(search.Modal, "Position", self:_modalPosition(7), "Fast")
-	search.Fader:Hide()
+	if self.Search.Open then self:ClosePane() end
 end
 
 function Window:SetVisible(visible)
 	if self.Visible == visible then return end
 	self.Visible = visible
 	self:CloseFloating()
+	if not visible and self.Search and self.Search.Open then self:CloseSearch() end
 	self.ModalButton.Visible = visible
 	self:_setCursor(visible)
 	if not self.Scale.Parent then
@@ -2903,6 +3095,15 @@ end
 
 function Window:_configPath(name)
 	return self.ConfigFolder .. "/" .. name .. ".json"
+end
+
+local MenuKeyFlag = "BlossomMenuKey"
+
+local function withoutMenuKey(json)
+	local ok, data = pcall(HttpService.JSONDecode, HttpService, json)
+	if not ok or type(data) ~= "table" or data[MenuKeyFlag] == nil then return json end
+	data[MenuKeyFlag] = nil
+	return HttpService:JSONEncode(data)
 end
 
 function Window:_serialize()
@@ -3010,55 +3211,165 @@ local function setConfigValue(object, value)
 	end
 end
 
-local function configText(object, value)
-	if object.Swatch then return "#" .. value[1]:ToHex() .. "  (alpha " .. tostring(value[2]) .. ")" end
-	if object.Chip then return (value[1] and value[1].Name or "Unbound") .. " / " .. tostring(value[2]) end
-	if type(value) == "table" then return #value > 0 and table.concat(value, ", ") or "None" end
-	if value == nil then return "None" end
-	if value == "" then return '""' end
-	return tostring(value)
+local function wrapLines(text, width, count)
+	local lines, line = {}, ""
+	for word in string.gmatch(text or "", "%S+") do
+		if line == "" then
+			line = word
+		elseif #line + 1 + #word <= width then
+			line ..= " " .. word
+		else
+			table.insert(lines, line)
+			line = word
+		end
+	end
+	if line ~= "" then table.insert(lines, line) end
+	if #lines > count then
+		lines[count] = string.sub(lines[count], 1, width - 3) .. "..."
+	end
+	local result = {}
+	for index = 1, count do result[index] = lines[index] or "" end
+	return result
 end
 
-function Window:_previewConfig(json, name, anchor)
+local function diffText(object, before, after)
+	if not object.Multi then return configText(object, before), configText(object, after) end
+	if #before + #after <= 4 or #before == 0 or #after == 0 then return configText(object, before), configText(object, after) end
+	local added, removed = {}, {}
+	for _, option in after do
+		if not table.find(before, option) then table.insert(added, "+" .. tostring(option)) end
+	end
+	for _, option in before do
+		if not table.find(after, option) then table.insert(removed, "-" .. tostring(option)) end
+	end
+	table.move(removed, 1, #removed, #added + 1, added)
+	return #before .. " selected", table.concat(added, ", ")
+end
+
+local function ownedName(name, suffix)
+	local lowered = string.lower(suffix)
+	for word in string.gmatch(string.lower(name), "%w+") do
+		if #word > 2 and string.find(lowered, word, 1, true) then return suffix end
+	end
+	return name .. " " .. suffix
+end
+
+function Window:_previewConfig(json, name)
 	local ok, rows = pcall(self._configRows, self, json)
 	if not ok then self:NotifyError("Could not preview this config."); return end
-	local width = math.min(420, math.max(160, self.Screen.AbsoluteSize.X - 16))
-	local height = math.min(320, math.max(100, self.Screen.AbsoluteSize.Y - 16))
-	local frame = new("Frame", { Bg = "Background", Border = "Outline", Radius = Metrics.Radius, Size = Offset(width, height), Visible = false }, self.Popups)
-	local popup = { Frame = frame, Fader = newFader(frame), Dispose = true }
-	label(frame, { Text = "Preview: " .. name, X = 10, Right = 10, RowH = 28, Truncate = Enum.TextTruncate.AtEnd })
-	local list = new("ScrollingFrame", { Position = Offset(8, 30), Size = Dim2(1, -16, 1, -66), ScrollBarThickness = 4, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = Offset(0, 0) }, frame)
-	new("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 5) }, list)
-	local changes = 0
+	local groups, byKey, changes = {}, {}, 0
 	for _, row in rows do
 		if not row.Changed then continue end
 		changes += 1
-		local block = new("Frame", { Size = Dim2(1, -6, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, LayoutOrder = changes }, list)
-		new("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder }, block)
-		local function line(text, order, color)
-			local holder = new("Frame", { Size = Dim2(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, LayoutOrder = order }, block)
-			local x = color and 16 or 0
-			if color then new("Frame", { BackgroundColor3 = color, BackgroundTransparency = 0, Size = Offset(10, 10), Position = Offset(1, 3) }, holder) end
-			new("TextLabel", { Text = text, Fg = order == 2 and "InactiveText" or "Text", TextWrapped = true, AutomaticSize = Enum.AutomaticSize.Y, Position = Offset(x, 0), Size = Dim2(1, -x, 0, 0) }, holder).Text = text
+		local object = row.Object
+		local item = object.Item or object.Owner
+		local section = item and item.Section
+		local key = section or "Other"
+		local group = byKey[key]
+		if not group then
+			group = { Title = section and section.Name or "Other", Detail = section and section.Tab.Name, Icon = section and section.IconName or "cube", Order = section and table.find(self.Sections, section) or math.huge, Rows = {} }
+			byKey[key] = group
+			table.insert(groups, group)
 		end
-		line(tostring(row.Flag), 1)
-		line("Before: " .. configText(row.Object, row.Before), 2, row.Object.Swatch and row.Before[1])
-		line("After: " .. configText(row.Object, row.After), 3, row.Object.Swatch and row.After[1])
+		local title = item and item.Name or object.Name or row.Flag
+		if not object.Item and object.Suffix and item and item.Name then
+			title = ownedName(item.Name, object.Suffix)
+		end
+		local before, after = diffText(object, row.Before, row.After)
+		table.insert(group.Rows, { Name = tostring(title), Before = before, After = after, Object = object, Row = row, Order = (item and section and table.find(section.Items, item) or 0) + (object.Item and 0 or 0.5) })
 	end
-	if changes == 0 then label(list, { Text = "No settings would change." }) end
-	local function button(title, x, callback)
-		local control = new("TextButton", { Bg = "Element", Position = Dim2(0, x, 1, -30), Size = Offset(68, 24), Radius = Metrics.Radius }, frame)
-		centeredLabel(control, 68, { Text = title, RowH = 24 })
-		control.Activated:Connect(callback)
-	end
-	button("Close", 8, function() self:ClosePopup() end)
-	if changes > 0 then
-		button("Load", 82, function()
-			self:ClosePopup()
-			if self:_applyConfig(json, name) then self:_notifyLoaded(name) else self:NotifyError("Could not load this config.") end
+	table.sort(groups, function(a, b) return a.Order < b.Order end)
+	for _, group in groups do
+		table.sort(group.Rows, function(a, b)
+			if a.Order == b.Order then return a.Name < b.Name end
+			return a.Order < b.Order
 		end)
 	end
-	if not self:_openPopup(popup, anchor, anchor.AbsolutePosition + Vec2(0, anchor.AbsoluteSize.Y)) then frame:Destroy() end
+
+	local pane = self.PreviewPane
+	if not pane then
+		pane = self:_buildPane()
+		self.PreviewPane = pane
+	end
+	self:ClosePane()
+	local touch = touchOnly()
+	local buttonH = touch and 34 or Metrics.ButtonH
+	local topH = Metrics.Pad + buttonH + Metrics.Pad + (changes > 0 and 18 or 0)
+	pane.OnClose = function()
+		pane.Clear()
+		for _, child in pane.Top:GetChildren() do child:Destroy() end
+	end
+	for _, child in pane.Top:GetChildren() do child:Destroy() end
+	local right = Metrics.Pad + 1
+	if changes > 0 then
+		local load = paneButton(pane.Top, "Load", true)
+		load.AnchorPoint, load.Position = Vec2(1, 0), Dim2(1, -right, 0, Metrics.Pad + 1)
+		load.MouseButton1Click:Connect(function()
+			self:ClosePane()
+			if self:_applyConfig(json, name) then self:_notifyLoaded(name) else self:NotifyError("Could not load this config.") end
+		end)
+		right += 60 + Metrics.Gap + 2
+	end
+	local back = paneButton(pane.Top, changes > 0 and "Cancel" or "Back")
+	back.AnchorPoint, back.Position = Vec2(1, 0), Dim2(1, -right, 0, Metrics.Pad + 1)
+	back.MouseButton1Click:Connect(function() self:ClosePane() end)
+	right += 60 + Metrics.Pad
+	local title = new("TextLabel", {
+		Fg = "Text", Text = name, TextSize = 15, Weight = Enum.FontWeight.SemiBold, TextTruncate = Enum.TextTruncate.AtEnd,
+		Position = Offset(Metrics.Pad, Metrics.Pad - 1), Size = Dim2(1, -Metrics.Pad - right, 0, 17),
+	}, pane.Top)
+	title.TextYAlignment = Enum.TextYAlignment.Center
+	label(pane.Top, { Fg = "InactiveText", Text = changes == 0 and "Same as your current settings" or changes .. (changes == 1 and " setting changes" or " settings change"), TextSize = 12, X = Metrics.Pad, Y = Metrics.Pad + 15, RowH = 14, Right = right, Truncate = Enum.TextTruncate.AtEnd })
+
+	if changes > 0 then
+		local width = self.Width - Metrics.ContentX - Metrics.Pad * 2
+		local valueW = floor(width * 0.28)
+		local x = Metrics.Pad * 2 + width - 2 - valueW * 2 - Metrics.Pad * 2
+		label(pane.Top, { Fg = "InactiveText", Text = "Now", TextSize = 11, X = x, Y = topH - 18, RowH = 14, W = valueW - 10 })
+		label(pane.Top, { Fg = "InactiveText", Text = "After", TextSize = 11, X = x + valueW, Y = topH - 18, RowH = 14, W = valueW - 10 })
+	end
+
+	function pane.Render()
+		pane.Clear()
+		pane.Layout(topH)
+		local rowH = touch and 28 or 22
+		local pad = 6
+		local width = self.Width - Metrics.ContentX - Metrics.Pad * 2
+		local valueW = floor(width * 0.28)
+		local nameW = width - 2 - valueW * 2 - Metrics.Pad * 2
+		local y = 0
+		for _, group in groups do
+			local card = paneCard(pane.Scroll, Metrics.Pad, y, width, group.Icon, group.Title, group.Detail)
+			local height = pad
+			for index, data in group.Rows do
+				if index > 1 then new("Frame", { Bg = "Outline", BackgroundTransparency = 0.5, Position = Offset(0, height), Size = Dim2(1, 0, 0, 1) }, card) end
+				local top = height + (index > 1 and 1 or 0)
+				local perLine = math.max(8, floor((valueW - 12) / 6.2))
+				local lines = wrapLines(data.After, perLine, 4)
+				local count = 1
+				while count < 4 and lines[count + 1] ~= "" do count += 1 end
+				label(card, { Text = data.Name, X = Metrics.Pad - 1, Y = top, RowH = rowH, W = nameW - 8, Truncate = Enum.TextTruncate.AtEnd })
+				local function cell(x, text, fg, color, line)
+					local inset = color and 18 or 0
+					if color then
+						new("Frame", { BackgroundColor3 = color, BackgroundTransparency = 0, Position = Offset(x, top + floor((rowH - 12) / 2)), Size = Offset(12, 12), Radius = Metrics.Radius, Border = "Outline" }, card)
+					end
+					label(card, { Fg = fg, Text = text, X = x + inset, Y = top + (line or 0) * 15, RowH = rowH, W = valueW - 10 - inset, Truncate = Enum.TextTruncate.AtEnd })
+				end
+				local swatch = data.Object.Swatch
+				cell(Metrics.Pad + nameW, data.Before, "InactiveText", swatch and data.Row.Before[1])
+				for line = 1, count do
+					cell(Metrics.Pad + nameW + valueW, lines[line], "Text", line == 1 and swatch and data.Row.After[1] or nil, line - 1)
+				end
+				height = top + rowH + (count - 1) * 15
+			end
+			height += pad
+			card.Size = Offset(width - 2, height)
+			y += Metrics.HeaderH + height + 2 + Metrics.SectionGap
+		end
+		pane.Scroll.CanvasSize = Offset(0, y)
+	end
+	self:OpenPane(pane)
 end
 
 function Window:ListConfigs()
@@ -3268,7 +3579,7 @@ function Window:CloudImport(code)
 	if not ok then return false, result end
 	if typeof(result.data) ~= "string" then return false, "That share code is empty." end
 	local name = self:_uniqueConfigName(result.name, "shared")
-	self:_writeConfig(name, result.data)
+	self:_writeConfig(name, withoutMenuKey(result.data))
 	return true, name
 end
 
@@ -3297,19 +3608,19 @@ function Window:MarketFetch(id)
 	local ok, result = self:_cloud("GET", "/market/" .. urlEncode(id) .. self:_cloudScope())
 	if not ok then return false, result end
 	if typeof(result.data) ~= "string" then return false, "That listing is empty." end
-	return true, result.data, result.listing
+	return true, withoutMenuKey(result.data), result.listing
 end
 
 function Window:MarketPublish(title, description, author)
 	local ok, result = self:_cloud("POST", "/market" .. self:_cloudScope(), HttpService:JSONEncode({
-		title = title, description = description, author = author, data = self:_serialize(),
+		title = title, description = description, author = author, data = withoutMenuKey(self:_serialize()),
 	}))
 	if not ok then return false, result end
 	return true, result.id
 end
 
 function Window:MarketUpdate(id)
-	return self:_cloud("PUT", "/market/" .. urlEncode(id), HttpService:JSONEncode({ data = self:_serialize() }))
+	return self:_cloud("PUT", "/market/" .. urlEncode(id), HttpService:JSONEncode({ data = withoutMenuKey(self:_serialize()) }))
 end
 
 function Window:MarketDelete(id)
@@ -3324,27 +3635,6 @@ end
 
 function Window:MarketReport(id)
 	return self:_cloud("POST", "/market/" .. urlEncode(id) .. "/report", "{}")
-end
-
-local function wrapLines(text, width, count)
-	local lines, line = {}, ""
-	for word in string.gmatch(text or "", "%S+") do
-		if line == "" then
-			line = word
-		elseif #line + 1 + #word <= width then
-			line ..= " " .. word
-		else
-			table.insert(lines, line)
-			line = word
-		end
-	end
-	if line ~= "" then table.insert(lines, line) end
-	if #lines > count then
-		lines[count] = string.sub(lines[count], 1, width - 3) .. "..."
-	end
-	local result = {}
-	for index = 1, count do result[index] = lines[index] or "" end
-	return result
 end
 
 function Window:_buildMarketplace(job, refreshLocal)
@@ -3400,7 +3690,6 @@ function Window:_buildMarketplace(job, refreshLocal)
 		if not current then self:Notify({ Type = "warning", Text = "Pick a config first." }) end
 		return current
 	end
-	local previewButton
 	local function loadListing(preview)
 		local listing = needCurrent()
 		if not listing then return end
@@ -3410,7 +3699,7 @@ function Window:_buildMarketplace(job, refreshLocal)
 			if typeof(fresh) == "table" then listing.downloads = fresh.downloads end
 			self._marketShow()
 			if preview then
-				self:_previewConfig(data, listing.title, previewButton.Instance)
+				self:_previewConfig(data, listing.title)
 			elseif self:_applyConfig(data, listing.title) then
 				self:_notifyLoaded(listing.title)
 			else
@@ -3418,7 +3707,7 @@ function Window:_buildMarketplace(job, refreshLocal)
 			end
 		end)
 	end
-	previewButton = selected:Button({ Name = "Preview Changes", Callback = function() loadListing(true) end })
+	selected:Button({ Name = "Preview Changes", Callback = function() loadListing(true) end })
 	selected:Button({ Name = "Load Config", Callback = function() loadListing(false) end })
 	selected:Button({ Name = "Save To My Configs", Callback = function()
 		local listing = needCurrent()
@@ -3624,10 +3913,9 @@ function Window:BuildSettings(tab)
 		refreshList()
 		self:Notify(('Created "%s".'):format(name))
 	end })
-	local previewLocal
-	previewLocal = profiles:Button({ Name = "Preview Changes", Callback = function()
+	profiles:Button({ Name = "Preview Changes", Callback = function()
 		if not selected then self:Notify("Pick a config first."); return end
-		self:_previewConfig(self:_readConfig(selected), selected, previewLocal.Instance)
+		self:_previewConfig(self:_readConfig(selected), selected)
 	end })
 	profiles:Button({ Name = "Undo Config Load", Callback = function()
 		if not self.ConfigUndo then self:Notify("No config load to undo."); return end
@@ -3703,13 +3991,12 @@ function Window:BuildSettings(tab)
 				self:Notify(('Saved "%s" to the cloud.'):format(name))
 			end)
 		end })
-		local previewCloud
-		previewCloud = cloud:Button({ Name = "Preview Changes", Callback = function()
+		cloud:Button({ Name = "Preview Changes", Callback = function()
 			local name = needSelected()
 			if not name then return end
 			cloudJob(function()
 				local ok, data = self:CloudFetch(name)
-				if ok then self:_previewConfig(data, name, previewCloud.Instance) else self:NotifyError(data) end
+				if ok then self:_previewConfig(data, name) else self:NotifyError(data) end
 			end)
 		end })
 		cloud:Button({ Name = "Load From Cloud", Callback = function()
@@ -3788,8 +4075,14 @@ function Window:BuildSettings(tab)
 	end
 
 	local menu = tab:Section({ Name = "Menu", Icon = "cube", Side = 2 })
-	local menuBind = menu:Keybind({ Name = "Menu Key", Default = self.MenuKey, NoSave = true })
-	menuBind.OnKeyChanged = function() self.MenuKey = menuBind.Key end
+	local menuBind = menu:Keybind({ Name = "Menu Key", Default = self.MenuKey, Flag = MenuKeyFlag })
+	menuBind.OnKeyChanged = function()
+		if menuBind.Key then
+			self.MenuKey = menuBind.Key
+		elseif not menuBind.Listening and self.MenuKey then
+			menuBind:Set(self.MenuKey)
+		end
+	end
 	menu:Toggle({ Name = "Watermark", Default = true, NoSave = true, Callback = function(value) self.Watermark.Visible = value end })
 	menu:Toggle({ Name = "Hotkey List", Default = true, NoSave = true, Callback = function(value) self.Hotkeys.Visible = value end })
 	menu:Toggle({ Name = "Snowfall", Default = self.SnowLayer ~= nil and self.SnowLayer.Visible, NoSave = true, Callback = function(value) self:SetSnow(value) end })
@@ -4107,11 +4400,12 @@ function Blossom.new(options)
 	interactive(searchButton, "Inline")
 	win.SearchButton = searchButton
 	makeIcon(searchButton, "search", 14, "InactiveText", "Inline", { Position = Offset(6, 6) })
-	win.SearchLabel = label(searchButton, { Fg = "InactiveText", Text = "Search...", X = 30, RowH = Metrics.SearchH - 2, Right = 6 })
+	win.SearchLabel = label(searchButton, { Fg = "InactiveText", Text = "Search", X = 28, RowH = Metrics.SearchH - 2, Right = 6 })
 	searchButton.MouseButton1Click:Connect(function() win:OpenSearch() end)
 
 	new("Frame", { Bg = "Outline", Position = Offset(Metrics.SidebarW, 0), Size = Dim2(0, 1, 1, 0) }, root)
 	local content = new("Frame", { Bg = "Tab", Position = Offset(Metrics.ContentX, 0), Size = Dim2(1, -Metrics.ContentX, 1, 0), Radius = Metrics.WindowRadius }, root)
+	win.Content = content
 	new("Frame", { Name = "CornerPatch", Bg = "Tab", Size = Dim2(0, 12, 1, 0) }, content)
 	win.Pages = new("Frame", {
 		Name = "Pages", Position = Offset(0, Metrics.Pad), Size = Dim2(1, 0, 1, -Metrics.Pad * 2), ClipsDescendants = true,
@@ -4173,7 +4467,7 @@ function Blossom.new(options)
 			return
 		end
 		if processed then return end
-		if input.KeyCode == win.MenuKey then win:Toggle() end
+		if input.KeyCode == win.MenuKey or input.UserInputType == win.MenuKey then win:Toggle() end
 		for _, object in win.Binds do
 			if object.Key and (object.Key == input.KeyCode or object.Key == input.UserInputType) and object.OnPress then
 				object.OnPress()
@@ -4190,7 +4484,7 @@ function Blossom.new(options)
 	end))
 
 	table.insert(win.Connections, UserInputService.InputChanged:Connect(function(input)
-		if input.UserInputType ~= Enum.UserInputType.MouseWheel or not win.Visible or win.Search.Open or not win.CurrentTab then return end
+		if input.UserInputType ~= Enum.UserInputType.MouseWheel or not win.Visible or win.ActivePane or not win.CurrentTab then return end
 		local point = mousePos()
 		local dropdown = win.OpenDropdown
 		if dropdown then
@@ -4655,6 +4949,7 @@ function Blossom.Obsidian(defaults)
 		if idx ~= nil then
 			Options[idx] = color
 			win.Flags[idx] = color
+			color.Owner, color.Suffix = item, info.Title or "Color"
 			color.Flag = idx
 		end
 		return color
@@ -4764,6 +5059,7 @@ function Blossom.Obsidian(defaults)
 			Options[idx] = picker
 			if not info.NoUI then
 				win.Flags[idx] = keybind
+				keybind.Owner, keybind.Suffix = item, "Key"
 				keybind.Flag = idx
 			end
 		end
