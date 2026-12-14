@@ -348,6 +348,7 @@ local LuarmorScriptIds = {
     MurderersVsSheriffsRagdollSoccer = "9bd2951bfda55427d054c59520c76a78",
     RobRushDandysWorld = "e0bc235c8c80ac937a30bb3be0b817cc",
     LinkStartVoxSeas = "400dd19aff8c647a5464a71e5857c6ea",
+    FearlessContract99Nights = "c159009cb01859336275b5cd6017ffc1",
 }
 local LuarmorAdUrls = {
     Linkvertise = "https://ads.luarmor.net/get_key?for=Linkvertise-WNOSNrUbmMHZ",
@@ -371,8 +372,18 @@ local BloxNGNativeSouthernerScriptId = LuarmorScriptIds.BloxNGNativeSoutherner o
 local RobRushDandysWorldScriptId = LuarmorScriptIds.RobRushDandysWorld or ""
 local LinkStartVoxSeasScriptId = LuarmorScriptIds.LinkStartVoxSeas or ""
 local MurderersVsSheriffsRagdollSoccerScriptId = LuarmorScriptIds.MurderersVsSheriffsRagdollSoccer or ""
+local FearlessContract99NightsScriptId = LuarmorScriptIds.FearlessContract99Nights or ""
 
 local Games = {
+    {
+        PlaceIds        = { 126053292546368 },
+        SubplaceRoots   = { 126053292546368 },
+        UniverseId      = 10768266283,
+        GameName        = "Fearless Contract",
+        SaveFile        = "nobulem_key.txt",
+        LuarmorScriptId = FearlessContract99NightsScriptId,
+        GetKeyUrl       = LuarmorAdUrls.FearlessContract99Nights or LuarmorAdUrls.Default or "",
+    },
     {
         PlaceIds        = { 83784149502814 },
         SubplaceRoots   = { 83784149502814 },
@@ -397,7 +408,7 @@ local Games = {
         UniverseId      = 7326934954,
         GameName        = "99 Nights in the Forest",
         SaveFile        = "nobulem_key.txt",
-        LuarmorScriptId = LuarmorScriptIds.Nights99 or "",
+        LuarmorScriptId = FearlessContract99NightsScriptId ~= "" and FearlessContract99NightsScriptId or LuarmorScriptIds.Nights99 or "",
         GetKeyUrl       = LuarmorAdUrls.Nights99 or LuarmorAdUrls.Default or "",
     },
     {
