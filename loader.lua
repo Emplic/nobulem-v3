@@ -124,6 +124,168 @@ do
     end
 end
 
+local function ShowMaintenance(name)
+    local TweenService = game:GetService("TweenService")
+    local Players = game:GetService("Players")
+    local RunService = game:GetService("RunService")
+    local RGB, Offset, Dim2 = Color3.fromRGB, UDim2.fromOffset, UDim2.new
+    local floor, round = math.floor, math.round
+    local FULL = 99
+    local okDate, now = pcall(os.date, "*t")
+    local christmas = okDate and type(now) == "table" and now.month == 12
+    local Theme = christmas and {
+        Background = RGB(13, 13, 14), Tab = RGB(9, 9, 10), Outline = RGB(40, 40, 44), Inline = RGB(21, 21, 23),
+        Text = RGB(238, 238, 242), InactiveText = RGB(122, 122, 130), Accent = RGB(255, 46, 151), Element = RGB(22, 22, 24),
+        Gradient = RGB(170, 170, 176), HoveredElement = RGB(40, 40, 44),
+    } or {
+        Background = RGB(16, 16, 18), Tab = RGB(12, 11, 14), Outline = RGB(44, 42, 52), Inline = RGB(24, 24, 29),
+        Text = RGB(234, 232, 244), InactiveText = RGB(118, 114, 134), Accent = RGB(159, 109, 255), Element = RGB(24, 23, 31),
+        Gradient = RGB(166, 164, 175), HoveredElement = RGB(38, 36, 48),
+    }
+    local Fast = TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+    local Smooth = TweenInfo.new(0.24, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+    local W, H = 360, 203
+
+    local function New(class, props, parent)
+        local inst = Instance.new(class)
+        if inst:IsA("GuiObject") then
+            inst.BorderSizePixel = 0
+            inst.BackgroundTransparency = 1
+        end
+        if class == "TextButton" then
+            inst.AutoButtonColor = false
+            inst.Text = ""
+        end
+        if class == "TextLabel" then
+            inst.FontFace = Font.new("rbxasset://fonts/families/BuilderSans.json", props.Weight or Enum.FontWeight.SemiBold, Enum.FontStyle.Normal)
+            inst.TextXAlignment = Enum.TextXAlignment.Left
+            inst.TextYAlignment = Enum.TextYAlignment.Top
+        end
+        for key, value in props do
+            if key == "Bg" then
+                inst.BackgroundColor3 = value
+                inst.BackgroundTransparency = 0
+            elseif key == "Radius" then
+                local corner = Instance.new("UICorner")
+                corner.CornerRadius = value >= FULL and UDim.new(0.5, 0) or UDim.new(0, value)
+                corner.Parent = inst
+            elseif key == "Border" then
+                local stroke = Instance.new("UIStroke")
+                stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+                stroke.Color = value
+                stroke.Parent = inst
+            elseif key ~= "Weight" then
+                inst[key] = value
+            end
+        end
+        if parent then inst.Parent = parent end
+        return inst
+    end
+
+    local function Label(parent, value, x, y, rowH, size, color, weight, align, right)
+        return New("TextLabel", {
+            Text = string.lower(value), TextColor3 = color, TextSize = size + 1, Weight = weight,
+            TextXAlignment = align or Enum.TextXAlignment.Left,
+            Position = Offset(x, y + math.ceil((rowH - round(size * 0.7)) / 2 - round(size * 0.16))),
+            Size = Dim2(1, -x - (right or 0), 0, rowH),
+        }, parent)
+    end
+
+    local function Hover(button, base)
+        local over = false
+        local function paint(color) TweenService:Create(button, Fast, { BackgroundColor3 = color }):Play() end
+        button.MouseEnter:Connect(function() over = true paint(Theme.HoveredElement) end)
+        button.MouseLeave:Connect(function() over = false paint(base) end)
+        button.MouseButton1Down:Connect(function() paint(Theme.Inline) end)
+        button.MouseButton1Up:Connect(function() paint(over and Theme.HoveredElement or base) end)
+    end
+
+    local gui = New("ScreenGui", { Name = "Blossom", IgnoreGuiInset = true, ResetOnSpawn = false, DisplayOrder = 100000, ZIndexBehavior = Enum.ZIndexBehavior.Sibling })
+    local placed = false
+    if type(gethui) == "function" then placed = pcall(function() gui.Parent = gethui() end) and gui.Parent ~= nil end
+    if not placed then placed = pcall(function() gui.Parent = game:GetService("CoreGui") end) and gui.Parent ~= nil end
+    if not placed then gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui", 10) end
+
+    local shade = New("TextButton", { Modal = true, BackgroundColor3 = RGB(0, 0, 0), Size = UDim2.fromScale(1, 1) }, gui)
+    local holder = New("Frame", { Name = "Window", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = Offset(W, H), ZIndex = 10 }, gui)
+    local scale = New("UIScale", {}, holder)
+    local function fit()
+        local size = gui.AbsoluteSize
+        if size.X <= 0 then return 1 end
+        return math.clamp(math.min((size.X - 24) / W, (size.Y - 80) / H, 2), 0.5, 2)
+    end
+    scale.Scale = fit() * 0.97
+    local root = New("Frame", { Bg = Theme.Background, Active = true, Size = Dim2(1, 0, 1, 0), Radius = 6, Border = Theme.Outline }, holder)
+    pcall(function()
+        local shadow = Instance.new("UIShadow")
+        shadow.BlurRadius = UDim.new(0, 10)
+        shadow.Spread = Offset(0, 0)
+        shadow.Transparency = 0.3
+        shadow.Color = RGB(0, 0, 0)
+        shadow.Parent = root
+    end)
+
+    local logo = New("ImageLabel", { Image = "rbxassetid://138831083704120", Position = Offset(12, 9), Size = Offset(26, 26) }, root)
+    if christmas then
+        pcall(function()
+            local path = "nobulem_assets/nobulem-christmas-v1.png"
+            if isfile(path) then logo.Image = (getcustomasset or getsynasset)(path) end
+        end)
+    end
+    Label(root, "nobulem.wtf", 46, 0, 44, 16, Theme.Text, Enum.FontWeight.Bold)
+    local cross = New("TextButton", { Bg = Theme.Inline, Position = Offset(W - 36, 9), Size = Offset(26, 26), Radius = 5, Border = Theme.Outline }, root)
+    for _, angle in { 45, -45 } do
+        New("Frame", { Bg = Theme.InactiveText, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = Offset(9, 1), Rotation = angle }, cross)
+    end
+    Hover(cross, Theme.Inline)
+    New("Frame", { Bg = Theme.Outline, Position = Offset(0, 44), Size = Dim2(1, 0, 0, 1) }, root)
+
+    local content = New("Frame", { Bg = Theme.Tab, Position = Offset(0, 45), Size = Dim2(1, 0, 1, -45), Radius = 6 }, root)
+    New("Frame", { Bg = Theme.Tab, Size = Dim2(1, 0, 0, 12) }, content)
+    local section = New("Frame", { Position = Offset(10, 10), Size = Dim2(1, -20, 1, -20) }, content)
+    local icon = New("Frame", { Size = Offset(16, 16) }, section)
+    New("Frame", { Bg = Theme.InactiveText, Position = Offset(1, 1), Size = Offset(14, 14), Radius = FULL }, icon)
+    New("Frame", { Bg = Theme.Tab, Position = Offset(7, 4), Size = Offset(2, 5), Radius = FULL }, icon)
+    New("Frame", { Bg = Theme.Tab, Position = Offset(7, 10), Size = Offset(2, 2), Radius = FULL }, icon)
+    Label(section, name, 27, 0, 16, 12, Theme.InactiveText)
+    local card = New("Frame", { Bg = Theme.Inline, Position = Offset(1, 25), Size = Dim2(1, -2, 1, -26), Radius = 4, Border = Theme.Outline }, section)
+    Label(card, "Under maintenance", 9, 10, 28, 26, Theme.Accent, Enum.FontWeight.Bold, Enum.TextXAlignment.Center, 9)
+    Label(card, "Please don't run older copies until it's back.", 9, 43, 16, 12, Theme.InactiveText, nil, Enum.TextXAlignment.Center, 9)
+    local close = New("TextButton", { Bg = Theme.Element, Position = Offset(9, 74), Size = Dim2(1, -18, 0, 26), Radius = 3, Border = Theme.Outline }, card)
+    New("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.new(1, 1, 1), Theme.Gradient) }, close)
+    Label(close, "Close", 6, 0, 26, 13, Theme.Text, nil, Enum.TextXAlignment.Center, 6)
+    Hover(close, Theme.Element)
+
+    local snowing
+    if christmas then
+        local snow = New("Frame", { Name = "Snow", Size = Dim2(1, 0, 1, 0), ClipsDescendants = true, ZIndex = 8 }, root)
+        local rng, flakes = Random.new(), {}
+        for _ = 1, 24 do
+            local size = rng:NextInteger(1, 3)
+            table.insert(flakes, {
+                Frame = New("Frame", { Bg = Color3.new(1, 1, 1), Size = Offset(size, size), Radius = FULL, ZIndex = 8 }, snow),
+                X = rng:NextNumber(), Y = rng:NextNumber(-20, H), Speed = 12 + size * 6, Sway = rng:NextNumber(3, 9), Rate = rng:NextNumber(0.6, 1.6), Phase = rng:NextNumber(0, math.pi * 2),
+            })
+        end
+        for _, flake in flakes do flake.Frame.BackgroundTransparency = 0.35 + rng:NextNumber(0, 0.4) end
+        snowing = RunService.RenderStepped:Connect(function(dt)
+            for _, flake in flakes do
+                flake.Y += flake.Speed * dt
+                flake.Phase += flake.Rate * dt
+                if flake.Y > H + 6 then flake.X, flake.Y = rng:NextNumber(), -6 end
+                flake.Frame.Position = Offset(floor(flake.X * W + math.sin(flake.Phase) * flake.Sway), floor(flake.Y))
+            end
+        end)
+    end
+    gui.Destroying:Connect(function() if snowing then snowing:Disconnect() end end)
+    gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() scale.Scale = fit() end)
+    close.Activated:Connect(function() gui:Destroy() end)
+    cross.Activated:Connect(function() gui:Destroy() end)
+    TweenService:Create(shade, Smooth, { BackgroundTransparency = 0.35 }):Play()
+    TweenService:Create(scale, Smooth, { Scale = fit() }):Play()
+    return gui
+end
+
 local LoaderEnv = (type(getgenv) == "function" and getgenv()) or shared
 
 local function FindProvidedKey()
@@ -403,6 +565,7 @@ local Games = {
         PlaceIds        = { 126607615038559, 79696697291467, 95274786237968, 79592993776638, 111863299469979 },
         UniverseId      = 10773025436,
         GameName        = "Link Start",
+        Maintenance     = true,
         SaveFile        = "nobulem_key.txt",
         LuarmorScriptId = LinkStartVoxSeasScriptId,
         GetKeyUrl       = LuarmorAdUrls.LinkStart or LuarmorAdUrls.Default or "",
@@ -587,6 +750,16 @@ if not cfg then
 end
 
 local ResolvedName = (cfg.PlaceNames and cfg.PlaceNames[game.PlaceId]) or cfg.GameName
+
+if cfg.Maintenance then
+    Notify(ResolvedName .. " is under maintenance. Try again later.", "error", 20)
+    local previous = LoaderEnv.nobulem_maintenance_gui
+    if typeof(previous) == "Instance" then pcall(function() previous:Destroy() end) end
+    local shown, gui = pcall(ShowMaintenance, ResolvedName)
+    LoaderEnv.nobulem_maintenance_gui = shown and gui or nil
+    LoaderEnv.nobulem_loader_started = nil
+    return
+end
 
 if cfg.LobbyPlaceIds and table.find(cfg.LobbyPlaceIds, game.PlaceId) then
     Notify("You're in the lobby. Join a game, then execute again.", "info", 10)
