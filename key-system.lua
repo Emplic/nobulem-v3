@@ -129,6 +129,12 @@ local function ReadText(path)
     return nil
 end
 
+local function IsSilent()
+    if PreviewMode and LoaderConfig.PreviewSilent ~= nil then return LoaderConfig.PreviewSilent == true end
+    if writefile or PreviewMode then return ReadText(config.Folder .. "/silent.txt") == "1" end
+    return getgenv().NobulemSilentExecute == true
+end
+
 local function ReadKey(path)
     local data = ReadText(path)
     if not data then return nil end
@@ -1888,7 +1894,9 @@ local function ProvidedKey()
     return nil
 end
 
-if UnsupportedName then
+local Silent = IsSilent()
+
+if UnsupportedName and not Silent then
     Notify(UnsupportedName .. " isn't supported. Get a supported executor at nobulem.com/executors", "warning", 12)
 end
 
@@ -1912,8 +1920,10 @@ for _, key in candidates do
         if not isSaved then SaveKey(key) end
         local isLifetime = IsLifetimeKey(key, result.expiresAt, result.neverExpires)
         if NoteKeyInUse(key) and not isSaved and not isLifetime then CountCheckpoint() end
-        Notify((isSaved and "Welcome back. Starting %s." or "Key accepted. Starting %s."):format(GameName), "success", 4)
-        if config.ShowPremiumPopup and not isLifetime then
+        if not Silent then
+            Notify((isSaved and "Welcome back. Starting %s." or "Key accepted. Starting %s."):format(GameName), "success", 4)
+        end
+        if config.ShowPremiumPopup and not isLifetime and not Silent then
             Notify(("Skip keys: Lifetime is %s once at nobulem.com"):format(config.LifetimePrice), "info", 6)
         end
         StartScript(key, result.sdk, result)

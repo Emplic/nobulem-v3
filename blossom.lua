@@ -2227,6 +2227,7 @@ local NotifyKinds = {
 }
 
 function Window:Notify(options)
+	if self.Quiet then return end
 	if type(options) == "string" then options = { Text = options } end
 	local kindName = string.lower(tostring(options.Type or (options.Error and "error") or "success"))
 	local kind = NotifyKinds[kindName] or NotifyKinds.success
@@ -3049,6 +3050,10 @@ end
 function Window:SetVisible(visible)
 	if self.Visible == visible then return end
 	self.Visible = visible
+	if visible and self.Quiet then
+		self.Quiet = false
+		if self.OverlaysReady then self:_fadeInOverlays() end
+	end
 	self:CloseFloating()
 	if not visible and self.Search and self.Search.Open then self:CloseSearch() end
 	self.ModalButton.Visible = visible
@@ -3112,17 +3117,20 @@ function Window:_configPath(name)
 end
 
 local MenuKeyFlag = "BlossomMenuKey"
+local OverlayFlags = { Watermark = "BlossomWatermark", Hotkeys = "BlossomHotkeyList" }
 
-local function withoutMenuKey(json)
+local function withoutPersonalFlags(json)
 	local ok, data = pcall(HttpService.JSONDecode, HttpService, json)
-	if not ok or type(data) ~= "table" or data[MenuKeyFlag] == nil then return json end
+	if not ok or type(data) ~= "table" then return json end
 	data[MenuKeyFlag] = nil
+	for _, flag in OverlayFlags do data[flag] = nil end
 	return HttpService:JSONEncode(data)
 end
 
 function Window:_serialize()
 	local data = {}
 	for flag, object in self.Flags do
+		if flag == OverlayFlags.Hotkeys and not self.OverlayChosen.Hotkeys then continue end
 		local value = object.Value
 		if object.Swatch then
 			value = { Color = object.Value:ToHex(), Alpha = object.Alpha }
@@ -3593,7 +3601,7 @@ function Window:CloudImport(code)
 	if not ok then return false, result end
 	if typeof(result.data) ~= "string" then return false, "That share code is empty." end
 	local name = self:_uniqueConfigName(result.name, "shared")
-	self:_writeConfig(name, withoutMenuKey(result.data))
+	self:_writeConfig(name, withoutPersonalFlags(result.data))
 	return true, name
 end
 
@@ -3622,19 +3630,19 @@ function Window:MarketFetch(id)
 	local ok, result = self:_cloud("GET", "/market/" .. urlEncode(id) .. self:_cloudScope())
 	if not ok then return false, result end
 	if typeof(result.data) ~= "string" then return false, "That listing is empty." end
-	return true, withoutMenuKey(result.data), result.listing
+	return true, withoutPersonalFlags(result.data), result.listing
 end
 
 function Window:MarketPublish(title, description, author)
 	local ok, result = self:_cloud("POST", "/market" .. self:_cloudScope(), HttpService:JSONEncode({
-		title = title, description = description, author = author, data = withoutMenuKey(self:_serialize()),
+		title = title, description = description, author = author, data = withoutPersonalFlags(self:_serialize()),
 	}))
 	if not ok then return false, result end
 	return true, result.id
 end
 
 function Window:MarketUpdate(id)
-	return self:_cloud("PUT", "/market/" .. urlEncode(id), HttpService:JSONEncode({ data = withoutMenuKey(self:_serialize()) }))
+	return self:_cloud("PUT", "/market/" .. urlEncode(id), HttpService:JSONEncode({ data = withoutPersonalFlags(self:_serialize()) }))
 end
 
 function Window:MarketDelete(id)
@@ -3897,6 +3905,76 @@ local function writeAutoClose(win, seconds)
 	end
 end
 
+local SilentFolder = "nobulem"
+local SilentPath = SilentFolder .. "/silent.txt"
+
+local function readSilent()
+	if hasFileApi() then
+		local ok, text = pcall(function() return isfile(SilentPath) and readfile(SilentPath) or nil end)
+		return ok and text == "1"
+	end
+	return typeof(getgenv) == "function" and getgenv().NobulemSilentExecute == true
+end
+
+local function writeSilent(enabled)
+	if hasFileApi() then
+		pcall(function()
+			ensureFolder(SilentFolder)
+			writefile(SilentPath, enabled and "1" or "0")
+		end)
+	elseif typeof(getgenv) == "function" then
+		getgenv().NobulemSilentExecute = enabled
+	end
+end
+
+function Window:_overlayWanted(overlay)
+	if not self.OverlayOn[overlay] then return false end
+	return not (overlay == "Hotkeys" and self.HotkeysPending and not self.OverlayChosen.Hotkeys and #self.HotkeyOrder == 0)
+end
+
+function Window:_applyOverlays()
+	if self.Quiet or not self.OverlaysReady then return end
+	for overlay in OverlayFlags do self[overlay].Visible = self:_overlayWanted(overlay) end
+end
+
+function Window:_fadeInOverlays()
+	for overlay in OverlayFlags do
+		if self:_overlayWanted(overlay) then newFader(self[overlay]):Show() end
+	end
+end
+
+function Window:_setOverlay(overlay, value)
+	self.OverlayOn[overlay], self.OverlayChosen[overlay] = value, true
+	self:_applyOverlays()
+end
+
+function Window:_readOverlays()
+	local name = readAutoload(self)
+	local json = name and self:_readConfig(name)
+	if not json then return end
+	local ok, data = pcall(HttpService.JSONDecode, HttpService, json)
+	if not ok or type(data) ~= "table" then return end
+	for overlay, flag in OverlayFlags do
+		if type(data[flag]) == "boolean" then self:_setOverlay(overlay, data[flag]) end
+	end
+end
+
+function Window:_showOverlays()
+	if self.OverlaysReady or self.Screen.Parent == nil then return end
+	if not self.SettingsBuilt then self:_readOverlays() end
+	self.OverlaysReady = true
+	if not self.Quiet then self:_fadeInOverlays() end
+end
+
+function Window:_settleHotkeys()
+	self.HotkeysPending = false
+	if not self.OverlayChosen.Hotkeys and #self.HotkeyOrder == 0 then
+		self.OverlayOn.Hotkeys = false
+		if self.HotkeyToggle then self.HotkeyToggle:Set(false, true) end
+	end
+	self:_applyOverlays()
+end
+
 function Window:LoadAutoload()
 	local saved = readAutoload(self)
 	if saved and self:LoadConfig(saved) then
@@ -4097,15 +4175,19 @@ function Window:BuildSettings(tab)
 			menuBind:Set(self.MenuKey)
 		end
 	end
-	menu:Toggle({ Name = "Watermark", Default = true, NoSave = true, Callback = function(value) self.Watermark.Visible = value end })
-	menu:Toggle({ Name = "Hotkey List", Default = true, NoSave = true, Callback = function(value) self.Hotkeys.Visible = value end })
+	self:_readOverlays()
+	self.SettingsBuilt = true
+	menu:Toggle({ Name = "Watermark", Default = self.OverlayOn.Watermark, Flag = OverlayFlags.Watermark, Callback = function(value) self:_setOverlay("Watermark", value) end })
+	self.HotkeyToggle = menu:Toggle({ Name = "Hotkey List", Default = self.OverlayOn.Hotkeys, Flag = OverlayFlags.Hotkeys, Callback = function(value) self:_setOverlay("Hotkeys", value) end })
+	if self.Started then self:_showOverlays() end
 	menu:Toggle({ Name = "Snowfall", Default = self.SnowLayer ~= nil and self.SnowLayer.Visible, NoSave = true, Callback = function(value) self:SetSnow(value) end })
+	menu:Toggle({ Name = "Silent Execute", Default = readSilent(), NoSave = true, Callback = writeSilent })
 	menu:Slider({ Name = "Auto Close Next Execute", Min = 0, Max = 60, Default = readAutoClose(self), Suffix = "s", NoSave = true, Callback = function(value) writeAutoClose(self, value) end })
 	menu:Dropdown({ Name = "Font", Options = FontOrder, Default = "Builder Sans", NoSave = true, Callback = function(value) self:SetFont(value) end })
 	menu:Dropdown({ Name = "Text Weight", Options = WeightOrder, Default = BodyWeight.Name, NoSave = true, Callback = function(value) self:SetTextWeight(value) end })
 
 	local closeAfter = readAutoClose(self)
-	if closeAfter > 0 then
+	if closeAfter > 0 and not self.Quiet then
 		task.delay(closeAfter, function()
 			if self.Screen.Parent ~= nil and self.Visible then self:SetVisible(false) end
 		end)
@@ -4351,6 +4433,8 @@ function Blossom.new(options)
 		ThemeClock = 0, SidebarY = Metrics.FirstCategory, SidebarHasTabs = false, SidebarAfterCategory = false,
 		Visible = true, ThemeName = startTheme, LogoImages = {}, ConfigFolder = options.ConfigFolder or "Blossom", CloudUrl = options.CloudUrl, ManualAutoload = options.ManualAutoload == true, MenuKey = options.MenuKey or Enum.KeyCode.Delete,
 		LastPopupTime = 0, DropdownClosedAt = 0,
+		OverlayOn = { Watermark = true, Hotkeys = true }, OverlayChosen = {}, HotkeysPending = options.HotkeysWhenUsed == true,
+		Quiet = readSilent() and (options.TouchButton == true or not touchOnly()),
 	}, Window)
 	if options.Logo then
 		local logo = tostring(options.Logo)
@@ -4559,9 +4643,13 @@ function Blossom.new(options)
 	win.Watermark.Visible, win.Hotkeys.Visible = false, false
 	task.defer(function()
 		if win.Screen.Parent == nil then return end
-		win:SetVisible(true)
-		newFader(win.Watermark):Show()
-		newFader(win.Hotkeys):Show()
+		win.Started = true
+		if not win.Quiet then win:SetVisible(true) end
+		if options.LateConfigFolder and not win.SettingsBuilt then
+			task.delay(5, function() win:_showOverlays() end)
+		else
+			win:_showOverlays()
+		end
 	end)
 
 	return win
@@ -5492,12 +5580,14 @@ function Blossom.Obsidian(defaults)
 			Title = defaults.Title or info.Title or "Blossom", Logo = defaults.Logo or info.Icon,
 			Script = defaults.Script or info.Title or "Blossom", Build = build, Theme = defaults.Theme, Snow = defaults.Snow,
 			ConfigFolder = defaults.ConfigFolder, CloudUrl = defaults.CloudUrl, ManualAutoload = true, MenuKey = parseKey(defaults.MenuKey),
+			TouchButton = true, HotkeysWhenUsed = true, LateConfigFolder = defaults.ConfigFolder == nil,
 			Size = Vector2.new(width, height), MinSize = Vector2.new(math.min(520, width), math.min(380, height)),
 		})
 		if defaults.Parent then pcall(function() win.Screen.Parent = defaults.Parent end) end
 		Library.Window = win
 		Library.ScreenGui = win.Screen
 		Library.KeybindFrame = win.Hotkeys
+		Library.Toggled = not win.Quiet
 		local setVisible = win.SetVisible
 		win.SetVisible = function(self, visible)
 			setVisible(self, visible)
@@ -5573,10 +5663,7 @@ function Blossom.Obsidian(defaults)
 		end
 
 		task.delay(0.6, function()
-			if not win or not win.Hotkeys or #win.HotkeyOrder > 0 then return end
-			for item, object in pairs(win.FlagOwners) do
-				if item.Name == "Hotkey List" and object.Set then pcall(object.Set, object, false) end
-			end
+			if win and win.Hotkeys then win:_settleHotkeys() end
 		end)
 		return WindowObject
 	end
