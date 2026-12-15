@@ -1181,15 +1181,20 @@ function OpenWindow(opts)
 
     local fit, moved, opening, closing = 1, false, true, false
     local Relayout
-    local liftedFrom = nil
+    local liftedFrom, typing = nil, false
     local function Fit()
-        if liftedFrom then return end
+        if typing then return end
         local size = Gui and Gui.AbsoluteSize
         if not size or size.X <= 0 then return end
         local inset = GuiService:GetGuiInset().Y
         fit = math.clamp(math.min((size.X - 24) / WINDOW_W, (size.Y - inset - 16) / WINDOW_H, 1), 0.5, 1)
         if not moved then
-            holder.Position = Offset(floor(size.X / 2), floor((size.Y + (fit < 1 and inset or 0)) / 2))
+            local middle = (size.Y + (fit < 1 and inset or 0)) / 2
+            if IsPhone and size.Y > size.X then
+                local top = inset + 8
+                middle = math.max(top + WINDOW_H * fit / 2, (top + size.Y / 2) / 2)
+            end
+            holder.Position = Offset(floor(size.X / 2), floor(middle))
         end
         if not opening and not closing then
             if math.abs(scale.Scale - fit) > 0.001 then scale.Scale = fit end
@@ -1312,7 +1317,7 @@ function OpenWindow(opts)
         end
     end
     local function QueueResize()
-        if queued or passes >= 6 or liftedFrom then return end
+        if queued or passes >= 6 or typing then return end
         queued = true
         task.delay(0, function()
             queued = false
@@ -1582,22 +1587,59 @@ function OpenWindow(opts)
     end
 
     local function Lift()
-        if not IsPhone or liftedFrom or closing then return end
-        liftedFrom = holder.Position
+        if not typing or closing or not holder.Parent then return end
+        if not UserInputService.OnScreenKeyboardVisible then return end
+        local keyboardTop = UserInputService.OnScreenKeyboardPosition.Y
+        if keyboardTop <= 0 then return end
         local fieldTop = field.AbsolutePosition.Y - Gui.AbsolutePosition.Y
-        local shift = math.max(0, fieldTop - GuiService:GetGuiInset().Y - 12)
-        holder.Position = liftedFrom - Offset(0, round(shift))
+        local overlap = fieldTop + field.AbsoluteSize.Y + 20 - keyboardTop
+        local shift = math.min(overlap, fieldTop - 8)
+        if shift < 1 then return end
+        liftedFrom = liftedFrom or holder.Position
+        holder.Position -= Offset(0, math.ceil(shift))
     end
 
-    local function Lower()
-        if not liftedFrom then return end
-        holder.Position = liftedFrom
-        liftedFrom = nil
-        Fit()
-        Relayout()
+    local liftQueued = false
+    local function QueueLift()
+        if not typing or liftQueued then return end
+        liftQueued = true
+        task.delay(0.15, function()
+            liftQueued = false
+            Lift()
+        end)
     end
+
+    local lowerToken = 0
+    local function BeginTyping()
+        lowerToken += 1
+        if not IsPhone or closing then return end
+        typing = true
+        QueueLift()
+    end
+
+    local function EndTyping()
+        if not typing then return end
+        lowerToken += 1
+        local token = lowerToken
+        task.spawn(function()
+            local deadline = os.clock() + 3
+            repeat
+                task.wait(0.35)
+                if token ~= lowerToken or closing or not holder.Parent then return end
+            until not UserInputService.OnScreenKeyboardVisible or os.clock() > deadline
+            typing = false
+            if liftedFrom then holder.Position = liftedFrom end
+            liftedFrom = nil
+            Fit()
+            Relayout()
+        end)
+    end
+
+    Track(UserInputService:GetPropertyChangedSignal("OnScreenKeyboardVisible"):Connect(QueueLift))
+    Track(UserInputService:GetPropertyChangedSignal("OnScreenKeyboardPosition"):Connect(QueueLift))
 
     local function Shake()
+        if IsPhone then return end
         local base = holder.Position
         task.spawn(function()
             for _, offset in { 8, -7, 5, -3, 0 } do
@@ -1624,6 +1666,7 @@ function OpenWindow(opts)
             if not dragging then
                 if delta.Magnitude < threshold then return end
                 dragging = true
+                liftedFrom = nil
             end
             moved = true
             local screen = Gui and Gui.AbsoluteSize or Vector2.new(1920, 1080)
@@ -1767,6 +1810,7 @@ function OpenWindow(opts)
 
             State.accepted = true
             SetBusy(false)
+            if input:IsFocused() then input:ReleaseFocus() end
             SetStatus("success", "Key accepted.")
             Notify("Key accepted.", "success", 3)
             if result.unverified then
@@ -1816,11 +1860,11 @@ function OpenWindow(opts)
     Track(input.Focused:Connect(function()
         focused = true
         PaintField()
-        Lift()
+        BeginTyping()
     end))
     Track(input.FocusLost:Connect(function(enter)
         focused = false
-        Lower()
+        EndTyping()
         PaintField()
         if enter then Submit(input.Text) end
     end))
