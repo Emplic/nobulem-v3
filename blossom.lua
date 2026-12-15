@@ -4431,7 +4431,7 @@ function Blossom.new(options)
 	win.Dropdowns = new("Frame", { Name = "Dropdowns", Size = Dim2(1, 0, 1, 0), ZIndex = 45 }, screen)
 	win.Notifications = new("Frame", { Name = "Notifications", Position = Offset(16, 16), Size = Offset(600, 600), ZIndex = 50 }, screen)
 
-	win:_buildSnow(options.Snow == nil and startTheme == "Christmas" or options.Snow == true)
+	win:_buildSnow(options.Snow == nil and startTheme == "Christmas" and not (UserInputService.TouchEnabled and not UserInputService.MouseEnabled) or options.Snow == true)
 	win:_buildWatermark(options)
 	win:_buildHotkeys()
 	win:_buildKeybindMenu()

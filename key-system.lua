@@ -30,6 +30,7 @@ local gethui = gethui or function() return CoreGui end
 local LocalPlayer = Players.LocalPlayer or Players.PlayerAdded:Wait()
 local IsMobile = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
 local PreviewMode = LoaderConfig.Preview == true
+local IsPhone = UserInputService.TouchEnabled and not UserInputService.MouseEnabled
 
 local GameName = tostring(LoaderConfig.GameName or "this game")
 local RawScriptId = LoaderConfig.LuarmorScriptId and tostring(LoaderConfig.LuarmorScriptId) or ""
@@ -541,7 +542,7 @@ local function Gradient(instance)
     return gradient
 end
 
-local ShadowsAvailable = pcall(function() Instance.new("UIShadow"):Destroy() end)
+local ShadowsAvailable = not IsPhone and pcall(function() Instance.new("UIShadow"):Destroy() end)
 
 local function AddShadow(instance)
     if not ShadowsAvailable then return end
@@ -589,7 +590,7 @@ do
     local env = getgenv and getgenv() or _G
     if type(env.NobulemLucide) == "table" then
         LucideLib = env.NobulemLucide
-    else
+    elseif not IsPhone then
         local ok, lib = pcall(function()
             return loadstring(game:HttpGet("https://raw.githubusercontent.com/notpoiu/lucide-roblox-direct/refs/heads/main/source.lua"))()
         end)
@@ -700,6 +701,11 @@ local function CaptureFade(root)
 end
 
 local function Fade(root, show, info, done)
+    if IsPhone then
+        root.Visible = show
+        if done then task.defer(done) end
+        return
+    end
     local entries = CaptureFade(root)
     local driver = Instance.new("NumberValue")
     local function apply(alpha)
@@ -734,6 +740,12 @@ local function ParentGui(gui)
     end
 end
 
+do
+    local cleanup = getgenv().NobulemKeySystemCleanup
+    getgenv().NobulemKeySystemCleanup = nil
+    if type(cleanup) == "function" then pcall(cleanup) end
+end
+
 for _, name in { "NobulemKeySystem", "NobulemKeyNotifications", "NobulemLoaderStatus", "ObsidianKeySystem", "ObsidianKeyNotification" } do
     local hiddenOk, hidden = pcall(gethui)
     for _, parent in { CoreGui, hiddenOk and hidden or nil } do
@@ -760,6 +772,12 @@ local function EnsureNotifyGui()
         ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
     })
     ParentGui(NotifyGui)
+    local screenWidth = NotifyGui.AbsoluteSize.X
+    if screenWidth <= 0 then
+        local camera = workspace.CurrentCamera
+        screenWidth = camera and camera.ViewportSize.X or 0
+    end
+    if screenWidth > 0 then NotifyMaxW = math.clamp(floor(screenWidth) - 70, 160, 560) end
     NotifyArea = New("Frame", { Name = "Notifications", Position = Offset(16, 16), Size = Offset(NotifyMaxW + 40, 600), ZIndex = 50 }, NotifyGui)
 end
 
@@ -1156,7 +1174,10 @@ function OpenWindow(opts)
     AddShadow(root)
 
     local fit, moved, opening, closing = 1, false, true, false
+    local Relayout
+    local liftedFrom = nil
     local function Fit()
+        if liftedFrom then return end
         local size = Gui and Gui.AbsoluteSize
         if not size or size.X <= 0 then return end
         local inset = GuiService:GetGuiInset().Y
@@ -1165,12 +1186,16 @@ function OpenWindow(opts)
             holder.Position = Offset(floor(size.X / 2), floor((size.Y + (fit < 1 and inset or 0)) / 2))
         end
         if not opening and not closing then
-            scale.Scale = fit
-            scale.Parent = fit < 1 and holder or nil
+            if math.abs(scale.Scale - fit) > 0.001 then scale.Scale = fit end
+            local parent = fit < 1 and holder or nil
+            if scale.Parent ~= parent then scale.Parent = parent end
         end
     end
     Fit()
-    Track(Gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(Fit))
+    Track(Gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+        Fit()
+        if Relayout then Relayout() end
+    end))
 
     local header = New("Frame", { Size = Dim2(1, 0, 0, M.TopBarH) }, root)
     local logoImage = New("ImageLabel", {
@@ -1252,6 +1277,7 @@ function OpenWindow(opts)
     if banner then New("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder }, banner) end
 
     local layouts = {}
+    local minimumHeight, passes, queued = 0, 0, false
     local function Resize()
         local tallest = 0
         for _, layout in layouts do
@@ -1271,21 +1297,37 @@ function OpenWindow(opts)
         end
         local target = M.TopBarH + 1 + M.Pad * 2 + top + height
         target += target % 2
+        target = math.max(target, minimumHeight)
+        if height > 0 then minimumHeight = target end
         if target ~= WINDOW_H and height > 0 then
             WINDOW_H = target
             holder.Size = Offset(WINDOW_W, WINDOW_H)
             Fit()
         end
     end
+    local function QueueResize()
+        if queued or passes >= 6 or liftedFrom then return end
+        queued = true
+        task.delay(0, function()
+            queued = false
+            if closing or not holder.Parent then return end
+            passes += 1
+            Resize()
+        end)
+    end
+    Relayout = function()
+        minimumHeight, passes = 0, 0
+        QueueResize()
+    end
     local function WatchColumns(list)
         for _, column in list do
             local layout = column:FindFirstChildOfClass("UIListLayout")
             table.insert(layouts, layout)
-            Track(layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(Resize))
+            Track(layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(QueueResize))
         end
     end
     WatchColumns(columns)
-    if banner then Track(banner:GetPropertyChangedSignal("AbsoluteSize"):Connect(Resize)) end
+    if banner then Track(banner:GetPropertyChangedSignal("AbsoluteSize"):Connect(QueueResize)) end
 
     local getKey = Section(columns[1], "Get a key", "key")
     Paragraph(getKey.Card, getKey.Order(), "Pick a length, copy a link and open it in your browser. Your key shows up at the end.")
@@ -1333,6 +1375,7 @@ function OpenWindow(opts)
             table.insert(providerButtons, button)
         end
         getKey.Aside.Text = ("%d hours"):format(hours)
+        Relayout()
     end
 
     local function SelectHours(value)
@@ -1510,7 +1553,10 @@ function OpenWindow(opts)
     SetStatus = function(kind, text)
         statusKind = kind
         statusKey = ExtractKey(input.Text)
-        statusLabel.Text = text
+        if statusLabel.Text ~= text then
+            statusLabel.Text = text
+            Relayout()
+        end
         Tween(statusLabel, Fast, { TextColor3 = StatusColors[kind] or Theme.InactiveText })
         PaintField()
     end
@@ -1527,6 +1573,22 @@ function OpenWindow(opts)
         unlock.SetEnabled(not busy)
         input.TextEditable = not busy
         unlock.SetText(busy and "Checking..." or "Unlock")
+    end
+
+    local function Lift()
+        if not IsPhone or liftedFrom or closing then return end
+        liftedFrom = holder.Position
+        local fieldTop = field.AbsolutePosition.Y - Gui.AbsolutePosition.Y
+        local shift = math.max(0, fieldTop - GuiService:GetGuiInset().Y - 12)
+        holder.Position = liftedFrom - Offset(0, round(shift))
+    end
+
+    local function Lower()
+        if not liftedFrom then return end
+        holder.Position = liftedFrom
+        liftedFrom = nil
+        Fit()
+        Relayout()
     end
 
     local function Shake()
@@ -1581,7 +1643,9 @@ function OpenWindow(opts)
         table.clear(connections)
         if holder.Parent then holder:Destroy() end
         if Window == controller then Window = nil end
+        if getgenv().NobulemKeySystemCleanup == Destroy then getgenv().NobulemKeySystemCleanup = nil end
     end
+    getgenv().NobulemKeySystemCleanup = Destroy
 
     function controller.Close(callback)
         if closing then return end
@@ -1614,7 +1678,7 @@ function OpenWindow(opts)
         page.Visible = true
         page.Position = Offset(0, M.Pad + 10)
         Tween(page, Soft, { Position = Offset(0, M.Pad) })
-        Resize()
+        Relayout()
 
         local finished = false
         local function Continue()
@@ -1746,9 +1810,11 @@ function OpenWindow(opts)
     Track(input.Focused:Connect(function()
         focused = true
         PaintField()
+        Lift()
     end))
     Track(input.FocusLost:Connect(function(enter)
         focused = false
+        Lower()
         PaintField()
         if enter then Submit(input.Text) end
     end))
@@ -1761,7 +1827,7 @@ function OpenWindow(opts)
     UpdateCounter()
     if opts.Status then SetStatus(opts.Status[1], opts.Status[2]) end
 
-    if IsChristmas then
+    if IsChristmas and not IsPhone then
         local snow = New("Frame", { Name = "Snow", Size = Dim2(1, 0, 1, 0), ClipsDescendants = true, ZIndex = 8 }, root)
         snow:SetAttribute("NoFade", true)
         local rng = Random.new()
@@ -1804,6 +1870,7 @@ function OpenWindow(opts)
         if not closing then
             scale.Scale = fit
             scale.Parent = fit < 1 and holder or nil
+            Relayout()
         end
     end)
     Fade(holder, true, Smooth)
