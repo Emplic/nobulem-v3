@@ -576,7 +576,6 @@ local Games = {
         PlaceIds        = { 126607615038559, 79696697291467, 95274786237968, 79592993776638, 111863299469979 },
         UniverseId      = 10773025436,
         GameName        = "Link Start",
-        Maintenance     = true,
         SaveFile        = "nobulem_key.txt",
         LuarmorScriptId = LinkStartVoxSeasScriptId,
         GetKeyUrl       = LuarmorAdUrls.LinkStart or LuarmorAdUrls.Default or "",
