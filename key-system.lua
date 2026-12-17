@@ -290,7 +290,7 @@ end
 local KeyMessages = {
     KEY_EXPIRED = { "This key has expired. Grab a fresh one above.", "dead" },
     KEY_BANNED = { "This key has been banned.", "dead" },
-    KEY_HWID_LOCKED = { "This key is locked to another device. Reset your HWID in the Discord.", "rejected" },
+    KEY_HWID_LOCKED = { "HWID doesn't match this key. Reset your HWID in the get-script channel on the Discord.", "rejected" },
     KEY_INCORRECT = { "Key not found - make sure you copied all of it.", "rejected" },
     KEY_INVALID = { "Key not found - make sure you copied all of it.", "rejected" },
     SCRIPT_ID_INCORRECT = { GameName .. " is not set up on Luarmor yet.", "error" },
