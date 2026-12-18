@@ -2231,7 +2231,7 @@ function Window:Notify(options)
 	if type(options) == "string" then options = { Text = options } end
 	local kindName = string.lower(tostring(options.Type or (options.Error and "error") or "success"))
 	local kind = NotifyKinds[kindName] or NotifyKinds.success
-	local frame = new("Frame", { Bg = "Background", Size = Offset(60, 28), Radius = Metrics.FloatRadius, Border = kind.Border and function() return kind.Border end or "Outline", Visible = false }, self.Notifications)
+	local frame = new("Frame", { Bg = "Background", AnchorPoint = Vec2(0.5, 0), Size = Offset(60, 28), Radius = Metrics.FloatRadius, Border = kind.Border and function() return kind.Border end or "Outline", Visible = false }, self.Notifications)
 	makeIcon(frame, options.Icon or kind.Icon, 14, function() return kind.Color end, "Background", { Position = Offset(8, 7) })
 	local text = label(frame, { Text = tostring(options.Text or ""), TextSize = 12, X = 28, RowH = 28, W = 560 })
 	text.TextWrapped = true
@@ -2256,7 +2256,11 @@ function Window:Notify(options)
 	fit()
 	table.insert(self.NotifyStack, 1, entry)
 	stack = function()
-		local y = 0
+		local totalHeight = -8
+		for _, item in self.NotifyStack do
+			totalHeight += item.Height + 8
+		end
+		local y = -math.floor(totalHeight / 2)
 		for index = #self.NotifyStack, 1, -1 do
 			local item = self.NotifyStack[index]
 			if not item.Placed then
@@ -4547,7 +4551,7 @@ function Blossom.new(options)
 	win.DragLayer = new("Frame", { Name = "Drag", Size = Dim2(1, 0, 1, 0), ZIndex = 30 }, screen)
 	win.Popups = new("Frame", { Name = "Popups", Size = Dim2(1, 0, 1, 0), ZIndex = 40 }, screen)
 	win.Dropdowns = new("Frame", { Name = "Dropdowns", Size = Dim2(1, 0, 1, 0), ZIndex = 45 }, screen)
-	win.Notifications = new("Frame", { Name = "Notifications", Position = Offset(16, 16), Size = Offset(600, 600), ZIndex = 50 }, screen)
+	win.Notifications = new("Frame", { Name = "Notifications", Position = Dim2(0.5, 0, 0.5, 0), Size = Offset(600, 600), ZIndex = 50 }, screen)
 
 	win:_buildSnow(options.Snow == nil and startTheme == "Christmas" and not (UserInputService.TouchEnabled and not UserInputService.MouseEnabled) or options.Snow == true)
 	win:_buildWatermark(options)
@@ -4770,7 +4774,7 @@ function Blossom.Obsidian(defaults)
 	local Library = {
 		Options = {}, Toggles = {}, Registry = {}, Unloaded = false, Toggled = true, CornerRadius = 6,
 		IsMobile = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled,
-		ForceCheckbox = false, ShowCustomCursor = false, ShowToggleFrameInKeybinds = true, NotifySide = "Left",
+		ForceCheckbox = false, ShowCustomCursor = false, ShowToggleFrameInKeybinds = true, NotifySide = "Center",
 		Blossom = Blossom,
 	}
 	local Options, Toggles = Library.Options, Library.Toggles
