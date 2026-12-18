@@ -326,7 +326,7 @@ local LuarmorScriptIds = {
     UrbanReload = "40c127c6813852ae8c544277c726345d",
     ProjectSlayers = "87e8b11127b9704a640347ccd6c6c033",
     Hypershot = "df41b2339aac3a6c2e5b10079fd0a0f7",
-    AnimeAdventuresBreakAndStealAnEgg = "cbdfe8c2c2d4d465c0e4f0c147e2985b",
+    AnimeAdventuresShinobiOrigins = "0b56692bb50ccec6b0163d71bfb7dcb2",
     HypershotRivals = "8b838f74ee38005fcef5ecec8aea09e8",
     AOTR = "a63c0c5667d3bff2e6b5416d51e03769",
     ABizarreRun = "1beffe3e89f9490b79c1f8d37520d1ee",
@@ -359,7 +359,7 @@ local LuarmorAdUrls = {
 for name, id in pairs(getgenv().NobulemLuarmorScriptIds or {}) do LuarmorScriptIds[name] = id end
 for name, url in pairs(getgenv().NobulemLuarmorAdUrls or {}) do LuarmorAdUrls[name] = url end
 
-local AnimeAdventuresBreakAndStealAnEggScriptId = LuarmorScriptIds.AnimeAdventuresBreakAndStealAnEgg or ""
+local AnimeAdventuresShinobiOriginsScriptId = LuarmorScriptIds.AnimeAdventuresShinobiOrigins or ""
 local BloxFruitsWantedScriptId = LuarmorScriptIds.BloxFruitsWanted or ""
 local HypershotRivalsScriptId = LuarmorScriptIds.HypershotRivals or ""
 local ThrowFoodABizarreRunScriptId = LuarmorScriptIds.ThrowFoodABizarreRun or ""
@@ -475,16 +475,16 @@ local Games = {
         UniverseId      = 3183403065,
         GameName        = "Anime Adventures",
         SaveFile        = "nobulem_key.txt",
-        LuarmorScriptId = AnimeAdventuresBreakAndStealAnEggScriptId,
-        GetKeyUrl       = LuarmorAdUrls.AnimeAdventuresBreakAndStealAnEgg or LuarmorAdUrls.AnimeAdventures or LuarmorAdUrls.Default or "",
+        LuarmorScriptId = AnimeAdventuresShinobiOriginsScriptId,
+        GetKeyUrl       = LuarmorAdUrls.AnimeAdventuresShinobiOrigins or LuarmorAdUrls.AnimeAdventures or LuarmorAdUrls.Default or "",
     },
     {
-        PlaceIds        = { 114326934417838 },
-        UniverseId      = 10765288803,
-        GameName        = "Break and Steal an Egg",
+        PlaceIds        = { 134359460940511 },
+        UniverseId      = 10773435967,
+        GameName        = "Shinobi Origins",
         SaveFile        = "nobulem_key.txt",
-        LuarmorScriptId = AnimeAdventuresBreakAndStealAnEggScriptId,
-        GetKeyUrl       = LuarmorAdUrls.AnimeAdventuresBreakAndStealAnEgg or LuarmorAdUrls.BreakAndStealAnEgg or LuarmorAdUrls.Default or "",
+        LuarmorScriptId = AnimeAdventuresShinobiOriginsScriptId,
+        GetKeyUrl       = LuarmorAdUrls.AnimeAdventuresShinobiOrigins or LuarmorAdUrls.ShinobiOrigins or LuarmorAdUrls.Default or "",
     },
     {
         PlaceIds        = {
