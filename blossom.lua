@@ -4409,6 +4409,40 @@ function Window:SetSnow(enabled)
 	if self.SnowLayer then self.SnowLayer.Visible = enabled == true end
 end
 
+function Window:_buildTouchButton()
+	local button = new("ImageButton", {
+		Name = "MenuButton", Bg = "Background", AutoButtonColor = false, Size = Offset(44, 44), Position = Offset(16, 120),
+		Image = self.Logo or "", ScaleType = Enum.ScaleType.Fit, Radius = 8, Border = "Outline", ZIndex = 60,
+	}, self.Screen)
+	if self.Logo then
+		self:_trackLogo(button)
+		new("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6), PaddingTop = UDim.new(0, 6), PaddingBottom = UDim.new(0, 6) }, button)
+	else
+		makeIcon(button, "logo", 24, "Accent", "Background", { Position = Offset(10, 10) })
+	end
+	button.InputBegan:Connect(function(input)
+		if input.UserInputType ~= Enum.UserInputType.Touch and input.UserInputType ~= Enum.UserInputType.MouseButton1 then return end
+		local start, origin, moved = input.Position, button.Position, false
+		local move, done
+		move = UserInputService.InputChanged:Connect(function(change)
+			if change.UserInputType ~= Enum.UserInputType.Touch and change.UserInputType ~= Enum.UserInputType.MouseMovement then return end
+			local delta = change.Position - start
+			if delta.Magnitude > 6 then moved = true end
+			if moved then button.Position = Offset(origin.X.Offset + delta.X, origin.Y.Offset + delta.Y) end
+		end)
+		done = input.Changed:Connect(function()
+			if input.UserInputState ~= Enum.UserInputState.End then return end
+			move:Disconnect()
+			done:Disconnect()
+			if not moved then self:Toggle() end
+		end)
+	end)
+	table.insert(self.Connections, self.Screen.ChildAdded:Connect(function(child)
+		if child ~= button and child.Name == "MenuButton" then button:Destroy() end
+	end))
+	self.MobileButton = button
+end
+
 local Blossom = { Themes = Themes, ThemeOrder = ThemeOrder, Metrics = Metrics, Fonts = Fonts, Current = Current, SeasonalTheme = SeasonalTheme }
 
 local LastWindow
@@ -4434,7 +4468,7 @@ function Blossom.new(options)
 		Visible = true, ThemeName = startTheme, LogoImages = {}, ConfigFolder = options.ConfigFolder or "Blossom", CloudUrl = options.CloudUrl, ManualAutoload = options.ManualAutoload == true, MenuKey = options.MenuKey or Enum.KeyCode.Delete,
 		LastPopupTime = 0, DropdownClosedAt = 0,
 		OverlayOn = { Watermark = true, Hotkeys = true }, OverlayChosen = {}, HotkeysPending = options.HotkeysWhenUsed == true,
-		Quiet = readSilent() and (options.TouchButton == true or not touchOnly()),
+		Quiet = readSilent() and (options.TouchButton ~= false or not touchOnly()),
 	}, Window)
 	if options.Logo then
 		local logo = tostring(options.Logo)
@@ -4521,6 +4555,7 @@ function Blossom.new(options)
 	win:_buildKeybindMenu()
 	win:_buildPicker()
 	win:_buildSearch()
+	if UserInputService.TouchEnabled and options.TouchButton ~= false then win:_buildTouchButton() end
 	if options.Resizable ~= false then win:_buildResize() end
 	win:_placeOverlays()
 	win.WatermarkLayout()
@@ -5630,37 +5665,7 @@ function Blossom.Obsidian(defaults)
 		function WindowObject:Toggle() win:Toggle() end
 		function WindowObject:SetSize(x, y) win:SetSize(x, y) end
 
-		if UserInputService.TouchEnabled then
-			local button = new("ImageButton", {
-				Name = "MenuButton", Bg = "Background", AutoButtonColor = false, Size = Offset(44, 44), Position = Offset(16, 120),
-				Image = win.Logo or "", ScaleType = Enum.ScaleType.Fit, Radius = 8, Border = "Outline", ZIndex = 60,
-			}, win.Screen)
-			if win.Logo then
-				win:_trackLogo(button)
-				win:_refreshLogo()
-				new("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6), PaddingTop = UDim.new(0, 6), PaddingBottom = UDim.new(0, 6) }, button)
-			else
-				makeIcon(button, "logo", 24, "Accent", "Background", { Position = Offset(10, 10) })
-			end
-			button.InputBegan:Connect(function(input)
-				if input.UserInputType ~= Enum.UserInputType.Touch and input.UserInputType ~= Enum.UserInputType.MouseButton1 then return end
-				local start, origin, moved = input.Position, button.Position, false
-				local move, done
-				move = UserInputService.InputChanged:Connect(function(change)
-					if change.UserInputType ~= Enum.UserInputType.Touch and change.UserInputType ~= Enum.UserInputType.MouseMovement then return end
-					local delta = change.Position - start
-					if delta.Magnitude > 6 then moved = true end
-					if moved then button.Position = Offset(origin.X.Offset + delta.X, origin.Y.Offset + delta.Y) end
-				end)
-				done = input.Changed:Connect(function()
-					if input.UserInputState ~= Enum.UserInputState.End then return end
-					move:Disconnect()
-					done:Disconnect()
-					if not moved then win:Toggle() end
-				end)
-			end)
-			Library.MobileButton = button
-		end
+		Library.MobileButton = win.MobileButton
 
 		task.delay(0.6, function()
 			if win and win.Hotkeys then win:_settleHotkeys() end
