@@ -62,7 +62,7 @@ local config = {
     ExecutorsUrl = "https://nobulem.com/executors",
     UnsupportedExecutors = { "solara", "velocity", "xeno", "yub" },
     LifetimePrice = "$19.99",
-    WeeklyPrice = "$3.50",
+    MonthlyPrice = "$6.99",
     MinutesPerCheckpoint = 3,
     PreloadNudgeSeconds = 3.5,
     UpsellSeconds = 8,
@@ -1715,7 +1715,7 @@ function OpenWindow(opts)
     CheckRow(lifetime, L("Every current and future script"))
     CheckRow(lifetime, L("Priority updates and support"))
     Paragraph(lifetime.Card, lifetime.Order(),
-        L("{0} {1}", L("Weekly plans start at {0}.", ("<font color=\"%s\">%s</font>"):format(Hex(Theme.Text), config.WeeklyPrice)), UsageLine()))
+        L("{0} {1}", L("Premium starts at {0} for one month.", ("<font color=\"%s\">%s</font>"):format(Hex(Theme.Text), config.MonthlyPrice)), UsageLine()))
     local buyRow = ButtonRow(lifetime.Card, lifetime.Order())
     Button(buyRow, { Text = L("Checkout"), Order = 1, Size = UDim2.fromScale(0, 1), Primary = true, Callback = CopyCheckout })
     Button(buyRow, {
