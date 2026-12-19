@@ -455,6 +455,8 @@ local function capOffset(rowH, size)
 	return math.ceil((rowH - capHeight) / 2 - round(size * 0.16))
 end
 
+local RISKY = Color3.fromRGB(255, 84, 84)
+
 local function label(parent, o)
 	local size, rowH = o.TextSize or 12, o.RowH or Metrics.Row
 	local x = o.X or 0
@@ -1174,6 +1176,12 @@ function Section:Toggle(options)
 	local text = label(item.Frame, {
 		Text = name, Truncate = Enum.TextTruncate.AtEnd,
 		Fg = function()
+			if options.Risky then
+				local red = Current.Risky or RISKY
+				if toggle.Value then return red end
+				local dim = red:Lerp(Current.InactiveText, 0.35)
+				return hovering and dim:Lerp(red, 0.45) or dim
+			end
 			if toggle.Value then return Current.Text end
 			return hovering and Current.InactiveText:Lerp(Current.Text, 0.45) or Current.InactiveText
 		end,
@@ -1247,7 +1255,7 @@ end
 function Section:Label(options)
 	local name = options.Name or options.Text
 	local item = self:_item(Metrics.Row, "Label", name, false)
-	local text = label(item.Frame, { Text = name, Truncate = Enum.TextTruncate.AtEnd })
+	local text = label(item.Frame, { Text = name, Truncate = Enum.TextTruncate.AtEnd, Fg = options.Risky and function() return Current.Risky or RISKY end or nil })
 	item.Label = text
 	local object = { Item = item, Instance = text }
 	function object:Set(value) setText(text, value) end
@@ -5219,7 +5227,7 @@ function Blossom.Obsidian(defaults)
 
 		function container:AddToggle(idx, info)
 			info = info or {}
-			local toggle = section:Toggle({ Name = info.Text or tostring(idx), Default = info.Default == true, Flag = idx, NoSave = info.NoSave })
+			local toggle = section:Toggle({ Name = info.Text or tostring(idx), Default = info.Default == true, Flag = idx, NoSave = info.NoSave, Risky = info.Risky })
 			element(toggle, self, idx, Toggles, "Toggle", info.Callback)
 			toggle.Text = info.Text
 			function toggle:SetValue(value)
