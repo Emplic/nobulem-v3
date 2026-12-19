@@ -135,6 +135,123 @@ local function IsSilent()
     return getgenv().NobulemSilentExecute == true
 end
 
+local Lang = {
+    File = config.Folder .. "/language.json",
+    Url = "https://raw.githubusercontent.com/Emplic/nobulem-v3/main/assets/lang/key-",
+    Code = "en", Auto = true, Words = {}, Bound = {},
+    List = {
+        { "en", "English" }, { "es", "Español" }, { "pt-BR", "Português" }, { "fr", "Français" }, { "de", "Deutsch" }, { "it", "Italiano" },
+        { "nl", "Nederlands" }, { "pl", "Polski" }, { "ru", "Русский" }, { "uk", "Українська" }, { "tr", "Türkçe" }, { "ar", "العربية" },
+        { "id", "Indonesia" }, { "ms", "Melayu" }, { "vi", "Tiếng Việt" }, { "th", "ไทย" }, { "tl", "Filipino" }, { "ja", "日本語" },
+        { "ko", "한국어" }, { "zh-CN", "简体中文" }, { "zh-TW", "繁體中文" }, { "hi", "हिन्दी" }, { "ro", "Română" }, { "cs", "Čeština" },
+        { "hu", "Magyar" }, { "sv", "Svenska" },
+    },
+}
+
+local function L(template, ...)
+    return { Template = template, Args = { ... } }
+end
+
+function Lang.Render(value)
+    if type(value) ~= "table" then return tostring(value) end
+    local template = Lang.Auto and Lang.Words[value.Template] or value.Template
+    return (string.gsub(template, "{(%d+)}", function(index)
+        local argument = value.Args[tonumber(index) + 1]
+        return argument ~= nil and Lang.Render(argument) or ""
+    end))
+end
+
+function Lang.Put(instance, value, prop)
+    prop = prop or "Text"
+    local bound = Lang.Bound[instance]
+    if not bound then
+        bound = {}
+        Lang.Bound[instance] = bound
+        instance.Destroying:Once(function() Lang.Bound[instance] = nil end)
+    end
+    bound[prop] = value
+    instance[prop] = Lang.Render(value)
+end
+
+function Lang.Apply()
+    for instance, bound in Lang.Bound do
+        for prop, value in bound do instance[prop] = Lang.Render(value) end
+    end
+    if Lang.Changed then Lang.Changed() end
+end
+
+function Lang.Decode(text)
+    local ok, data = pcall(function() return text and HttpService:JSONDecode(text) end)
+    return ok and type(data) == "table" and data or nil
+end
+
+function Lang.Known(code)
+    for _, entry in Lang.List do
+        if entry[1] == code then return true end
+    end
+    return false
+end
+
+function Lang.Detect()
+    local ok, locale = pcall(function() return Service("LocalizationService").RobloxLocaleId end)
+    locale = ok and string.lower(tostring(locale)) or "en"
+    local prefix = string.match(locale, "^%a+") or "en"
+    if prefix == "zh" then
+        for _, tag in { "tw", "hant", "hk" } do
+            if string.find(locale, tag, 1, true) then return "zh-TW" end
+        end
+        return "zh-CN"
+    end
+    if prefix == "pt" then return "pt-BR" end
+    if prefix == "fil" then return "tl" end
+    return Lang.Known(prefix) and prefix or "en"
+end
+
+function Lang.Accept(code, text)
+    local data = Lang.Decode(text)
+    if not data or code ~= Lang.Code then return false end
+    Lang.Words = data
+    Lang.Apply()
+    return true
+end
+
+function Lang.Load()
+    local code = Lang.Code
+    Lang.Words = {}
+    if code == "en" or not Lang.Auto then
+        Lang.Apply()
+        return
+    end
+    local path = config.Folder .. "/translations/key-" .. code .. ".json"
+    local cached = ReadText(path)
+    if not Lang.Accept(code, cached) then Lang.Apply() end
+    task.spawn(function()
+        local ok, body = pcall(function() return game:HttpGet(Lang.Url .. code .. ".json") end)
+        if not ok or body == cached or not Lang.Accept(code, body) then return end
+        if not writefile or not EnsureFolder() then return end
+        pcall(function()
+            if not isfolder(config.Folder .. "/translations") then makefolder(config.Folder .. "/translations") end
+            writefile(path, body)
+        end)
+    end)
+end
+
+function Lang.Configure(code, auto)
+    Lang.Code, Lang.Auto = code, auto
+    if writefile and EnsureFolder() then
+        pcall(function() writefile(Lang.File, HttpService:JSONEncode({ Language = code, Auto = auto })) end)
+    end
+    Lang.Load()
+end
+
+do
+    local saved = Lang.Decode(ReadText(Lang.File))
+    Lang.Code = saved and Lang.Known(saved.Language) and saved.Language or Lang.Detect()
+    Lang.Auto = not saved or saved.Auto ~= false
+    if PreviewMode and LoaderConfig.PreviewLanguage then Lang.Code, Lang.Auto = LoaderConfig.PreviewLanguage, true end
+    Lang.Load()
+end
+
 local function ReadKey(path)
     local data = ReadText(path)
     if not data then return nil end
@@ -247,9 +364,9 @@ end
 
 local function UsageLine()
     local count = Stats.checkpoints
-    if count <= 0 then return "Lifetime members never see this screen." end
-    if count == 1 then return "You've unlocked 1 free key on this device." end
-    return ("You've unlocked %d free keys here - about %d minutes of links."):format(count, count * config.MinutesPerCheckpoint)
+    if count <= 0 then return L("Lifetime members never see this screen.") end
+    if count == 1 then return L("You've unlocked 1 free key on this device.") end
+    return L("You've unlocked {0} free keys here - about {1} minutes of links.", count, count * config.MinutesPerCheckpoint)
 end
 
 local function FormatDuration(seconds)
@@ -288,13 +405,13 @@ local function ClearKeyGlobals()
 end
 
 local KeyMessages = {
-    KEY_EXPIRED = { "This key has expired. Grab a fresh one above.", "dead" },
-    KEY_BANNED = { "This key has been banned.", "dead" },
-    KEY_HWID_LOCKED = { "HWID doesn't match this key. Reset your HWID in the get-script channel on the Discord.", "rejected" },
-    KEY_INCORRECT = { "Key not found - make sure you copied all of it.", "rejected" },
-    KEY_INVALID = { "Key not found - make sure you copied all of it.", "rejected" },
-    SCRIPT_ID_INCORRECT = { GameName .. " is not set up on Luarmor yet.", "error" },
-    SCRIPT_ID_INVALID = { GameName .. " is not set up on Luarmor yet.", "error" },
+    KEY_EXPIRED = { L("This key has expired. Grab a fresh one above."), "dead" },
+    KEY_BANNED = { L("This key has been banned."), "dead" },
+    KEY_HWID_LOCKED = { L("HWID doesn't match this key. Reset your HWID in the get-script channel on the Discord."), "rejected" },
+    KEY_INCORRECT = { L("Key not found - make sure you copied all of it."), "rejected" },
+    KEY_INVALID = { L("Key not found - make sure you copied all of it."), "rejected" },
+    SCRIPT_ID_INCORRECT = { L("{0} is not set up on Luarmor yet.", GameName), "error" },
+    SCRIPT_ID_INVALID = { L("{0} is not set up on Luarmor yet.", GameName), "error" },
 }
 
 local CachedSdk = nil
@@ -324,11 +441,11 @@ local function CheckOnce(key)
 
     local sdkOk, sdk = pcall(GetSdk)
     if not sdkOk then
-        return { ok = false, kind = "transient", message = "Couldn't reach Luarmor. Check your connection and try again." }
+        return { ok = false, kind = "transient", message = L("Couldn't reach Luarmor. Check your connection and try again.") }
     end
     local checkOk, result = pcall(sdk.check_key, key)
     if not checkOk or type(result) ~= "table" or result.code == nil then
-        return { ok = false, kind = "transient", message = "Luarmor didn't answer properly. Try again in a moment." }
+        return { ok = false, kind = "transient", message = L("Luarmor didn't answer properly. Try again in a moment.") }
     end
 
     local code = tostring(result.code)
@@ -351,7 +468,7 @@ local function CheckOnce(key)
     end
     return {
         ok = false, kind = "transient", code = code,
-        message = ("Luarmor couldn't verify right now (%s)."):format(tostring(result.message or code)),
+        message = L("Luarmor couldn't verify right now ({0}).", tostring(result.message or code)),
     }
 end
 
@@ -498,6 +615,8 @@ local function New(className, props, parent)
             border = value
         elseif key == "Weight" then
             instance.FontFace = FontOf(value)
+        elseif (key == "Text" or key == "PlaceholderText") and type(value) == "table" then
+            Lang.Put(instance, value, key)
         else
             instance[key] = value
         end
@@ -856,11 +975,11 @@ local function PushNotification(text, kind, duration)
 end
 
 local function Notify(text, kind, duration)
-    pcall(PushNotification, tostring(text), kind or "info", duration)
+    pcall(PushNotification, text, kind or "info", duration)
 end
 
 if InvalidScriptId then
-    Notify(GameName .. " isn't set up on Luarmor yet, so no key can work here.", "error", 10)
+    Notify(L("{0} isn't set up on Luarmor yet, so no key can work here.", GameName), "error", 10)
     return
 end
 
@@ -869,12 +988,12 @@ local function CopyText(value, message)
         Notify(message, "success", 4)
         return true
     end
-    Notify("Your executor can't copy. Here it is: " .. value, "info", 12)
+    Notify(L("Your executor can't copy. Here it is: {0}", value), "info", 12)
     return false
 end
 
 local function CopyCheckout()
-    CopyText(config.BuyUrl, "Checkout link copied. Paste it in your browser.")
+    CopyText(config.BuyUrl, L("Checkout link copied. Paste it in your browser."))
 end
 
 local Gui = nil
@@ -973,7 +1092,7 @@ local function Button(parent, opts)
     button.MouseButton1Up:Connect(function() pressed = false; Paint() end)
 
     local controller = { Instance = button, Label = label }
-    function controller.SetText(text) label.Text = text end
+    function controller.SetText(text) Lang.Put(label, text) end
     function controller.SetEnabled(state)
         enabled = state
         Paint()
@@ -1139,7 +1258,7 @@ local function StartScript(key, sdk, result)
             ClearKeyGlobals()
             getgenv().NobulemKeyInfo = nil
             State.accepted = false
-            OpenWindow({ Prefill = key, Status = { "error", "The script failed to start (" .. tostring(err) .. "). Press Unlock to try again." } })
+            OpenWindow({ Prefill = key, Status = { "error", L("The script failed to start ({0}). Press Unlock to try again.", tostring(err)) } })
         end
     end
     if Window then
@@ -1250,7 +1369,7 @@ function OpenWindow(opts)
         Fg = "InactiveText",
         TextSize = 12,
         X = titleX + 140,
-        Right = M.Pad + closeSize + 10,
+        Right = M.Pad + closeSize + 78,
         RowH = M.TopBarH,
         Align = Enum.TextXAlignment.Right,
         Truncate = Enum.TextTruncate.AtEnd,
@@ -1264,6 +1383,110 @@ function OpenWindow(opts)
         Radius = M.WindowRadius,
     }, root)
     New("Frame", { Name = "CornerPatch", Bg = "Tab", Size = Dim2(1, 0, 0, 12) }, content)
+
+    do
+        local rowH, shown = IsPhone and 30 or 24, IsPhone and 6 or 8
+        local popupW = 236
+        local pill = New("TextButton", {
+            Bg = "Inline",
+            AnchorPoint = Vector2.new(1, 0),
+            Position = Dim2(1, -(M.Pad + closeSize + M.Gap), 0, floor((M.TopBarH - closeSize) / 2)),
+            Size = Offset(62, closeSize),
+            Radius = M.PillRadius,
+            Border = "Outline",
+        }, header)
+        RegisterControl(pill)
+        MakeIcon(pill, "globe", 12, Theme.InactiveText, Theme.Inline, { Position = Offset(7, 7) })
+        local pillLabel = Text(pill, { Text = Lang.Code, TextSize = 11, X = 24, RowH = closeSize - 1, Right = 4, Truncate = Enum.TextTruncate.AtEnd })
+        pill.MouseEnter:Connect(function() Tween(pill, Fast, { BackgroundColor3 = Theme.HoveredElement }) end)
+        pill.MouseLeave:Connect(function() Tween(pill, Fast, { BackgroundColor3 = Theme.Inline }) end)
+
+        local popup = New("TextButton", {
+            Bg = "Background",
+            AnchorPoint = Vector2.new(1, 0),
+            Position = Dim2(1, -(M.Pad + closeSize + M.Gap), 0, M.TopBarH - 4),
+            Size = Offset(popupW, 36 + rowH * shown + 5),
+            Radius = M.PillRadius,
+            Border = "Outline",
+            ZIndex = 20,
+            Visible = false,
+        }, root)
+        RegisterControl(popup)
+        local toggle = New("TextButton", { Size = Dim2(1, 0, 0, 34), ZIndex = 21 }, popup)
+        local toggleLabel = Text(toggle, { Text = L("Auto-translate everything"), X = 10, Right = 46, RowH = 34, ZIndex = 21, Truncate = Enum.TextTruncate.AtEnd })
+        local track = New("Frame", {
+            Bg = "Element",
+            AnchorPoint = Vector2.new(1, 0),
+            Position = Dim2(1, -10, 0, 10),
+            Size = Offset(26, 14),
+            Radius = FULL,
+            Border = "Outline",
+            ZIndex = 21,
+        }, toggle)
+        local knob = New("Frame", { Bg = "Text", Position = Offset(2, 2), Size = Offset(10, 10), Radius = FULL, ZIndex = 22 }, track)
+        New("Frame", { Bg = "Outline", Position = Offset(0, 34), Size = Dim2(1, 0, 0, 1), ZIndex = 21 }, popup)
+        local list = New("ScrollingFrame", {
+            Position = Offset(4, 38),
+            Size = Dim2(1, -8, 0, rowH * shown),
+            CanvasSize = Offset(0, rowH * #Lang.List),
+            ScrollBarThickness = 2,
+            ScrollBarImageColor3 = Theme.Outline,
+            ScrollingDirection = Enum.ScrollingDirection.Y,
+            ZIndex = 21,
+        }, popup)
+        local rows = {}
+
+        local function Paint()
+            pillLabel.Text = Lang.Code
+            Tween(track, Fast, { BackgroundColor3 = Lang.Auto and Theme.Accent or Theme.Element })
+            Tween(knob, Fast, { Position = Offset(Lang.Auto and 14 or 2, 2), BackgroundColor3 = Lang.Auto and Theme.Text or Theme.InactiveText })
+            Tween(toggleLabel, Fast, { TextColor3 = Lang.Auto and Theme.Text or Theme.InactiveText })
+            for code, row in rows do
+                local selected = code == Lang.Code
+                row.Button.BackgroundTransparency = selected and 0 or 1
+                for _, label in row.Labels do label.TextColor3 = selected and Theme.Text or Theme.InactiveText end
+            end
+        end
+
+        for index, entry in Lang.List do
+            local row = New("TextButton", {
+                Bg = "Inline",
+                BackgroundTransparency = 1,
+                Position = Offset(0, (index - 1) * rowH),
+                Size = Dim2(1, -4, 0, rowH),
+                Radius = M.Radius,
+                ZIndex = 21,
+            }, list)
+            rows[entry[1]] = { Button = row, Labels = {
+                Text(row, { Text = entry[1], X = 8, W = 46, RowH = rowH, ZIndex = 22 }),
+                Text(row, { Text = entry[2], X = 56, Right = 4, RowH = rowH, ZIndex = 22, Truncate = Enum.TextTruncate.AtEnd }),
+            } }
+            row.MouseEnter:Connect(function() row.BackgroundTransparency = 0 end)
+            row.MouseLeave:Connect(function() row.BackgroundTransparency = entry[1] == Lang.Code and 0 or 1 end)
+            row.Activated:Connect(function()
+                popup.Visible = false
+                Lang.Configure(entry[1], Lang.Auto)
+                Paint()
+            end)
+        end
+        toggle.Activated:Connect(function()
+            Lang.Configure(Lang.Code, not Lang.Auto)
+            Paint()
+        end)
+        pill.Activated:Connect(function()
+            popup.Visible = not popup.Visible
+            if not popup.Visible then return end
+            for index, entry in Lang.List do
+                if entry[1] == Lang.Code then list.CanvasPosition = Vector2.new(0, math.max(0, (index - shown / 2) * rowH)) end
+            end
+        end)
+        Track(UserInputService.InputBegan:Connect(function(pressed)
+            if not popup.Visible or not IsClick(pressed) then return end
+            local point = pressed.UserInputType == Enum.UserInputType.Touch and Vector2.new(pressed.Position.X, pressed.Position.Y) or MousePos()
+            if not Inside(popup, point) and not Inside(pill, point) then popup.Visible = false end
+        end))
+        Paint()
+    end
 
     local function NewPage(visible, single)
         local page = New("Frame", {
@@ -1330,6 +1553,9 @@ function OpenWindow(opts)
         minimumHeight, passes = 0, 0
         QueueResize()
     end
+    Lang.Changed = function()
+        if holder.Parent and not closing then Relayout() end
+    end
     local function WatchColumns(list)
         for _, column in list do
             local layout = column:FindFirstChildOfClass("UIListLayout")
@@ -1340,8 +1566,8 @@ function OpenWindow(opts)
     WatchColumns(columns)
     if banner then Track(banner:GetPropertyChangedSignal("AbsoluteSize"):Connect(QueueResize)) end
 
-    local getKey = Section(columns[1], "Get a key", "key")
-    Paragraph(getKey.Card, getKey.Order(), "Pick a length, copy a link and open it in your browser. Your key shows up at the end.")
+    local getKey = Section(columns[1], L("Get a key"), "key")
+    Paragraph(getKey.Card, getKey.Order(), L("Pick a length, copy a link and open it in your browser. Your key shows up at the end."))
 
     local hours = 12
     local segment = New("Frame", {
@@ -1374,18 +1600,18 @@ function OpenWindow(opts)
         for _, existing in providerButtons do existing.Instance:Destroy() end
         table.clear(providerButtons)
         for index, provider in config.Links[hours] do
-            local button = Button(providerHolder, { Text = "Copy " .. provider.Name .. " link", Order = index })
+            local button = Button(providerHolder, { Text = L("Copy {0} link", provider.Name), Order = index })
             button.OnClick(function()
                 if type(provider.Url) ~= "string" or not provider.Url:match("^https://") then
-                    Notify("This key link isn't set up yet.", "error")
+                    Notify(L("This key link isn't set up yet."), "error")
                     return
                 end
-                CopyText(provider.Url, ("%s link copied. Open it in your browser."):format(provider.Name))
-                SetStatus("info", ("Finish the %s steps, then paste your key below."):format(provider.Name))
+                CopyText(provider.Url, L("{0} link copied. Open it in your browser.", provider.Name))
+                SetStatus("info", L("Finish the {0} steps, then paste your key below.", provider.Name))
             end)
             table.insert(providerButtons, button)
         end
-        getKey.Aside.Text = ("%d hours"):format(hours)
+        Lang.Put(getKey.Aside, L("{0} hours", hours))
         Relayout()
     end
 
@@ -1407,7 +1633,7 @@ function OpenWindow(opts)
         RegisterControl(option)
         segmentLabels[value] = New("TextLabel", {
             Fg = value == hours and "Text" or "InactiveText",
-            Text = ("%d hours"):format(value),
+            Text = L("{0} hours", value),
             TextSize = 13,
             TextXAlignment = Enum.TextXAlignment.Center,
             Position = Offset(0, CapOffset(M.InputH - 2, 13)),
@@ -1418,7 +1644,7 @@ function OpenWindow(opts)
     end
     RenderProviders()
 
-    local redeem = Section(columns[1], "Redeem", "check")
+    local redeem = Section(columns[1], L("Redeem"), "check")
     local field = New("Frame", {
         Bg = "Element",
         Size = Dim2(1, 0, 0, M.InputH),
@@ -1436,7 +1662,7 @@ function OpenWindow(opts)
     local input = New("TextBox", {
         ZIndex = 2,
         Fg = "Text",
-        PlaceholderText = "Paste your key...",
+        PlaceholderText = L("Paste your key..."),
         PlaceholderColor3 = Theme.InactiveText,
         Text = "",
         TextSize = 13,
@@ -1452,58 +1678,58 @@ function OpenWindow(opts)
     end)
 
     local actionRow = ButtonRow(redeem.Card, redeem.Order())
-    local unlock = Button(actionRow, { Text = "Unlock", Order = 1, Size = UDim2.fromScale(0, 1), Primary = true })
+    local unlock = Button(actionRow, { Text = L("Unlock"), Order = 1, Size = UDim2.fromScale(0, 1), Primary = true })
     local statusLabel = Paragraph(redeem.Card, redeem.Order(), "")
 
     if banner then
-        local warn = Section(banner, "Unsupported executor", "alert", Theme.Warning)
+        local warn = Section(banner, L("Unsupported executor"), "alert", Theme.Warning)
         local warnRow = New("Frame", {
             AutomaticSize = Enum.AutomaticSize.Y,
             Size = Dim2(1, 0, 0, M.ButtonH),
             LayoutOrder = warn.Order(),
         }, warn.Card)
         local warnText = Paragraph(warnRow, 0,
-            ("<font color=\"%s\">%s</font> isn't supported, so the script may break or not load at all. Get a supported executor at <font color=\"%s\">nobulem.com/executors</font>.")
-                :format(Hex(Theme.Text), UnsupportedName, Hex(Theme.Warning)))
+            L("{0} isn't supported, so the script may break or not load at all. Get a supported executor at {1}.",
+                ("<font color=\"%s\">%s</font>"):format(Hex(Theme.Text), UnsupportedName), ("<font color=\"%s\">nobulem.com/executors</font>"):format(Hex(Theme.Warning))))
         warnText.Size = Dim2(1, -150, 0, 0)
         local copyLink = Button(warnRow, {
-            Text = "Copy link",
+            Text = L("Copy link"),
             Size = Offset(130, M.ButtonH),
-            Callback = function() CopyText(config.ExecutorsUrl, "Executors link copied. Open it in your browser.") end,
+            Callback = function() CopyText(config.ExecutorsUrl, L("Executors link copied. Open it in your browser.")) end,
         })
         copyLink.Instance.AnchorPoint = Vector2.new(1, 0.5)
         copyLink.Instance.Position = Dim2(1, 0, 0.5, 0)
     end
 
-    local lifetime = Section(columns[2], "Lifetime", "gem")
-    lifetime.Aside.Text = "skip the links"
+    local lifetime = Section(columns[2], L("Lifetime"), "gem")
+    Lang.Put(lifetime.Aside, L("skip the links"))
     local priceRow = Row(lifetime.Card, lifetime.Order(), 24)
     Text(priceRow, {
-        Text = ("%s <font size=\"12\" color=\"%s\">one time</font>"):format(config.LifetimePrice, Hex(Theme.InactiveText)),
+        Text = L("{0}{1}{2}", config.LifetimePrice .. (" <font size=\"12\" color=\"%s\">"):format(Hex(Theme.InactiveText)), L("one time"), "</font>"),
         TextSize = 20,
         Weight = Enum.FontWeight.Bold,
         RowH = 24,
         Rich = true,
     })
-    CheckRow(lifetime, "No keys or links, ever")
-    CheckRow(lifetime, "Every current and future script")
-    CheckRow(lifetime, "Priority updates and support")
+    CheckRow(lifetime, L("No keys or links, ever"))
+    CheckRow(lifetime, L("Every current and future script"))
+    CheckRow(lifetime, L("Priority updates and support"))
     Paragraph(lifetime.Card, lifetime.Order(),
-        ("Weekly plans start at <font color=\"%s\">%s</font>. %s"):format(Hex(Theme.Text), config.WeeklyPrice, UsageLine()))
+        L("{0} {1}", L("Weekly plans start at {0}.", ("<font color=\"%s\">%s</font>"):format(Hex(Theme.Text), config.WeeklyPrice)), UsageLine()))
     local buyRow = ButtonRow(lifetime.Card, lifetime.Order())
-    Button(buyRow, { Text = "Checkout", Order = 1, Size = UDim2.fromScale(0, 1), Primary = true, Callback = CopyCheckout })
+    Button(buyRow, { Text = L("Checkout"), Order = 1, Size = UDim2.fromScale(0, 1), Primary = true, Callback = CopyCheckout })
     Button(buyRow, {
-        Text = "All plans",
+        Text = L("All plans"),
         Order = 2,
         Size = UDim2.fromScale(0, 1),
-        Callback = function() CopyText(config.BuyUrl, "Pricing link copied. Paste it in your browser.") end,
+        Callback = function() CopyText(config.BuyUrl, L("Pricing link copied. Paste it in your browser.")) end,
     })
 
-    local support = Section(columns[2], "Support", "globe")
+    local support = Section(columns[2], L("Support"), "globe")
     local executorName, executorVersion = GetExecutorName()
     local known = executorName ~= "Unknown"
     local statusColor = UnsupportedName and Theme.Warning or (known and Theme.Success or Theme.InactiveText)
-    support.Aside.Text = UnsupportedName and "unsupported" or (known and "supported" or "")
+    Lang.Put(support.Aside, UnsupportedName and L("unsupported") or (known and L("supported") or ""))
     support.Aside.TextColor3 = statusColor
     local setupRow = Row(support.Card, support.Order(), 22)
     New("Frame", { BackgroundColor3 = statusColor, BackgroundTransparency = 0, Position = Offset(1, 8), Size = Offset(6, 6), Radius = FULL }, setupRow)
@@ -1524,7 +1750,7 @@ function OpenWindow(opts)
         Border = "Outline",
     }, setupRow)
     local deviceLabel = Text(devicePill, {
-        Text = GetDeviceType(),
+        Text = L(GetDeviceType()),
         Fg = "InactiveText",
         TextSize = 11,
         RowH = 20,
@@ -1538,13 +1764,13 @@ function OpenWindow(opts)
         Text = "Discord",
         Order = 1,
         Size = UDim2.fromScale(0, 1),
-        Callback = function() CopyText(config.DiscordInvite, "Discord invite copied.") end,
+        Callback = function() CopyText(config.DiscordInvite, L("Discord invite copied.")) end,
     })
     Button(supportRow, {
-        Text = "Copy HWID",
+        Text = L("Copy HWID"),
         Order = 2,
         Size = UDim2.fromScale(0, 1),
-        Callback = function() CopyText(GetHWID(), "HWID copied. Send it to support for a key reset.") end,
+        Callback = function() CopyText(GetHWID(), L("HWID copied. Send it to support for a key reset.")) end,
     })
 
     local statusKind, statusKey = "idle", nil
@@ -1564,10 +1790,9 @@ function OpenWindow(opts)
     SetStatus = function(kind, text)
         statusKind = kind
         statusKey = ExtractKey(input.Text)
-        if statusLabel.Text ~= text then
-            statusLabel.Text = text
-            Relayout()
-        end
+        local previous = statusLabel.Text
+        Lang.Put(statusLabel, text)
+        if statusLabel.Text ~= previous then Relayout() end
         Tween(statusLabel, Fast, { TextColor3 = StatusColors[kind] or Theme.InactiveText })
         PaintField()
     end
@@ -1583,7 +1808,7 @@ function OpenWindow(opts)
         State.busy = busy
         unlock.SetEnabled(not busy)
         input.TextEditable = not busy
-        unlock.SetText(busy and "Checking..." or "Unlock")
+        unlock.SetText(busy and L("Checking...") or L("Unlock"))
     end
 
     local function Lift()
@@ -1711,15 +1936,15 @@ function OpenWindow(opts)
         closeButton.Visible = false
         local page, successColumns = NewPage(false, true)
         WatchColumns(successColumns)
-        local done = Section(successColumns[1], "Unlocked", "check")
+        local done = Section(successColumns[1], L("Unlocked"), "check")
         local headline = Row(done.Card, done.Order(), 22)
-        Text(headline, { Text = "You're in.", TextSize = 18, Weight = Enum.FontWeight.Bold, RowH = 22 })
-        local detail = ("Starting %s now."):format(GameName)
+        Text(headline, { Text = L("You're in."), TextSize = 18, Weight = Enum.FontWeight.Bold, RowH = 22 })
+        local detail = L("Starting {0} now.", GameName)
         if details.ExpiresAt and not details.Lifetime then
-            detail ..= (" Your key is good for another <font color=\"%s\">%s</font>."):format(
-                Hex(Theme.Text), FormatDuration(details.ExpiresAt - os.time()))
+            detail = L("{0} {1}", detail, L("Your key is good for another {0}.", ("<font color=\"%s\">%s</font>"):format(
+                Hex(Theme.Text), FormatDuration(details.ExpiresAt - os.time()))))
         elseif details.Lifetime then
-            detail ..= " Lifetime key, you won't see this screen again."
+            detail = L("{0} {1}", detail, L("Lifetime key, you won't see this screen again."))
         end
         Paragraph(done.Card, done.Order(), detail)
 
@@ -1741,13 +1966,13 @@ function OpenWindow(opts)
             return
         end
 
-        local upsell = Section(successColumns[1], "Make this your last key", "gem")
+        local upsell = Section(successColumns[1], L("Make this your last key"), "gem")
         Paragraph(upsell.Card, upsell.Order(),
-            ("Free keys run out. Lifetime is <font color=\"%s\">%s once</font>: no links, every script, forever.")
-                :format(Hex(Theme.Text), config.LifetimePrice))
+            L("Free keys run out. Lifetime is {0}, paid once: no links, every script, forever.",
+                ("<font color=\"%s\">%s</font>"):format(Hex(Theme.Text), config.LifetimePrice)))
         local buttons = ButtonRow(upsell.Card, upsell.Order())
-        local buy = Button(buttons, { Text = "Go keyless", Order = 1, Size = UDim2.fromScale(0, 1), Primary = true })
-        local skip = Button(buttons, { Text = "Continue", Order = 2, Size = UDim2.fromScale(0, 1) })
+        local buy = Button(buttons, { Text = L("Go keyless"), Order = 1, Size = UDim2.fromScale(0, 1), Primary = true })
+        local skip = Button(buttons, { Text = L("Continue"), Order = 2, Size = UDim2.fromScale(0, 1) })
         local track = New("Frame", {
             Bg = "Element",
             Size = Dim2(1, 0, 0, 3),
@@ -1765,7 +1990,7 @@ function OpenWindow(opts)
         task.spawn(function()
             for remaining = config.UpsellSeconds, 1, -1 do
                 if finished then return end
-                skip.SetText(("Continue (%d)"):format(remaining))
+                skip.SetText(L("Continue ({0})", remaining))
                 task.wait(1)
             end
             Continue()
@@ -1783,18 +2008,18 @@ function OpenWindow(opts)
         if State.busy or State.accepted then return end
         local key = ExtractKey(raw)
         if key == "" then
-            SetStatus("error", "Paste your key first.")
+            SetStatus("error", L("Paste your key first."))
             Shake()
             return
         end
         if not IsValidKeyFormat(key) then
-            SetStatus("error", "That doesn't look like a key. Keys are exactly 32 letters.")
+            SetStatus("error", L("That doesn't look like a key. Keys are exactly 32 letters."))
             Shake()
             return
         end
         if input.Text ~= key then input.Text = key end
         SetBusy(true)
-        SetStatus("loading", "Checking your key...")
+        SetStatus("loading", L("Checking your key..."))
         task.spawn(function()
             local result = CheckKey(key)
             if Window ~= controller then return end
@@ -1811,8 +2036,8 @@ function OpenWindow(opts)
             State.accepted = true
             SetBusy(false)
             if input:IsFocused() then input:ReleaseFocus() end
-            SetStatus("success", "Key accepted.")
-            Notify("Key accepted.", "success", 3)
+            SetStatus("success", L("Key accepted."))
+            Notify(L("Key accepted."), "success", 3)
             if result.unverified then
                 StartScript(key, result.sdk, result)
                 return
@@ -1843,7 +2068,7 @@ function OpenWindow(opts)
 
     unlock.OnClick(function() Submit(input.Text) end)
 
-    local idleText = "Paste a key and press Unlock."
+    local idleText = L("Paste a key and press Unlock.")
     local lastAuto = nil
     Track(input:GetPropertyChangedSignal("Text"):Connect(function()
         UpdateCounter()
@@ -1941,7 +2166,7 @@ end
 local Silent = IsSilent()
 
 if UnsupportedName and not Silent then
-    Notify(UnsupportedName .. " isn't supported. Get a supported executor at nobulem.com/executors", "warning", 12)
+    Notify(L("{0} isn't supported. Get a supported executor at {1}", UnsupportedName, "nobulem.com/executors"), "warning", 12)
 end
 
 local providedKey = ProvidedKey()
@@ -1965,10 +2190,10 @@ for _, key in candidates do
         local isLifetime = IsLifetimeKey(key, result.expiresAt, result.neverExpires)
         if NoteKeyInUse(key) and not isSaved and not isLifetime then CountCheckpoint() end
         if not Silent then
-            Notify((isSaved and "Welcome back. Starting %s." or "Key accepted. Starting %s."):format(GameName), "success", 4)
+            Notify(isSaved and L("Welcome back. Starting {0}.", GameName) or L("Key accepted. Starting {0}.", GameName), "success", 4)
         end
         if config.ShowPremiumPopup and not isLifetime and not Silent then
-            Notify(("Skip keys: Lifetime is %s once at nobulem.com"):format(config.LifetimePrice), "info", 6)
+            Notify(L("Skip keys: Lifetime is {0} once at {1}", config.LifetimePrice, "nobulem.com"), "info", 6)
         end
         StartScript(key, result.sdk, result)
         return
@@ -1984,12 +2209,12 @@ if lastFailure then
     if result.kind == "dead" then
         OpenWindow({ Status = { "error", result.message } })
     elseif result.kind == "transient" then
-        OpenWindow({ Prefill = lastFailure.key, Status = { "error", result.message .. " Press Unlock to retry." } })
+        OpenWindow({ Prefill = lastFailure.key, Status = { "error", L("{0} {1}", result.message, L("Press Unlock to retry.")) } })
     else
         OpenWindow({ Prefill = lastFailure.key, Status = { "error", result.message } })
     end
 elseif providedKey then
-    OpenWindow({ Prefill = providedKey, Status = { "error", "That doesn't look like a key. Keys are exactly 32 letters." } })
+    OpenWindow({ Prefill = providedKey, Status = { "error", L("That doesn't look like a key. Keys are exactly 32 letters.") } })
 else
     OpenWindow()
 end
