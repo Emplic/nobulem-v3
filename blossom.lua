@@ -290,6 +290,19 @@ end
 
 local Bound, ByKey, Dynamic, Cased, NoFade = {}, {}, {}, {}, {}
 
+local Translator = {
+	Languages = {
+		{ "en", "English" }, { "es", "Español" }, { "pt-BR", "Português" }, { "fr", "Français" }, { "de", "Deutsch" }, { "it", "Italiano" },
+		{ "nl", "Nederlands" }, { "pl", "Polski" }, { "ru", "Русский" }, { "uk", "Українська" }, { "tr", "Türkçe" }, { "ar", "العربية" },
+		{ "id", "Indonesia" }, { "ms", "Melayu" }, { "vi", "Tiếng Việt" }, { "th", "ไทย" }, { "tl", "Filipino" }, { "ja", "日本語" },
+		{ "ko", "한국어" }, { "zh-CN", "简体中文" }, { "zh-TW", "繁體中文" }, { "hi", "हिन्दी" }, { "ro", "Română" }, { "cs", "Čeština" },
+		{ "hu", "Magyar" }, { "sv", "Svenska" },
+	},
+	Folder = "nobulem", File = "nobulem/language.json",
+	Language = "en", Enabled = true, Cache = {}, Count = 0, Missing = {}, Queue = {}, Queued = {}, Failed = {}, Failures = 0, RetryAt = 0,
+	Names = {}, NamesAt = -math.huge, Dirty = false, Busy = false, Running = false, CloudOff = 0,
+}
+
 local function resolve(source)
 	if type(source) == "function" then return source() end
 	return Current[source]
@@ -306,6 +319,7 @@ local function forget(inst)
 		end
 	end
 	Bound[inst], Dynamic[inst], Cased[inst], Tracks[inst], NoFade[inst] = nil, nil, nil, nil, nil
+	Translator.Missing[inst] = nil
 end
 
 local function bind(inst, prop, source)
@@ -350,10 +364,220 @@ local function refresh(inst, preset)
 	end
 end
 
+function Translator.SwapCase(text, upper)
+	if not string.find(text, "[\128-\255]") then return upper and string.upper(text) or string.lower(text) end
+	local ok, result = pcall(function()
+		local out = {}
+		for _, code in utf8.codes(text) do
+			if code < 128 then
+				code = string.byte((upper and string.upper or string.lower)(string.char(code)))
+			elseif upper then
+				if code >= 0xE0 and code <= 0xFE and code ~= 0xF7 or code >= 0x430 and code <= 0x44F then code -= 32
+				elseif code >= 0x450 and code <= 0x45F then code -= 80
+				elseif (code >= 0x100 and code <= 0x12F or code >= 0x132 and code <= 0x137 or code >= 0x14A and code <= 0x177 or code >= 0x1EA0 and code <= 0x1EFF or code >= 0x490 and code <= 0x491) and code % 2 == 1 then code -= 1
+				elseif (code >= 0x139 and code <= 0x148 or code >= 0x179 and code <= 0x17E) and code % 2 == 0 then code -= 1
+				elseif code == 0x1A1 or code == 0x1B0 then code -= 1 end
+			else
+				if code >= 0xC0 and code <= 0xDE and code ~= 0xD7 or code >= 0x410 and code <= 0x42F then code += 32
+				elseif code >= 0x400 and code <= 0x40F then code += 80
+				elseif code == 0x130 then code = 105
+				elseif (code >= 0x100 and code <= 0x12F or code >= 0x132 and code <= 0x137 or code >= 0x14A and code <= 0x177 or code >= 0x1EA0 and code <= 0x1EFF or code >= 0x490 and code <= 0x491) and code % 2 == 0 then code += 1
+				elseif (code >= 0x139 and code <= 0x148 or code >= 0x179 and code <= 0x17E) and code % 2 == 1 then code += 1
+				elseif code == 0x1A0 or code == 0x1AF then code += 1 end
+			end
+			table.insert(out, utf8.char(code))
+		end
+		return table.concat(out)
+	end)
+	return ok and result or text
+end
+
 local function applyCase(text)
-	if Casing == "Lower Case" then return string.lower(text) end
-	if Casing == "Upper Case" or Casing == "Bold Case" then return string.upper(text) end
+	if Casing == "Lower Case" then return Translator.SwapCase(text, false) end
+	if Casing == "Upper Case" or Casing == "Bold Case" then return Translator.SwapCase(text, true) end
 	return text
+end
+
+function Translator.Active()
+	return Translator.Enabled and Translator.Language ~= "en"
+end
+
+function Translator.Detect()
+	local ok, locale = pcall(function() return game:GetService("LocalizationService").RobloxLocaleId end)
+	locale = ok and string.lower(tostring(locale)) or "en"
+	local prefix = string.match(locale, "^%a+") or "en"
+	if prefix == "zh" then return (string.find(locale, "tw", 1, true) or string.find(locale, "hant", 1, true) or string.find(locale, "hk", 1, true)) and "zh-TW" or "zh-CN" end
+	if prefix == "pt" then return "pt-BR" end
+	if prefix == "fil" then return "tl" end
+	for _, entry in Translator.Languages do
+		if entry[1] == prefix then return prefix end
+	end
+	return "en"
+end
+
+function Translator.HasFiles()
+	return typeof(writefile) == "function" and typeof(readfile) == "function" and typeof(isfile) == "function"
+end
+
+function Translator.Read(path)
+	if not Translator.HasFiles() then return nil end
+	local ok, data = pcall(function() return isfile(path) and HttpService:JSONDecode(readfile(path)) or nil end)
+	return ok and type(data) == "table" and data or nil
+end
+
+function Translator.Write(path, data)
+	if not Translator.HasFiles() then return end
+	pcall(function()
+		if typeof(isfolder) == "function" and typeof(makefolder) == "function" then
+			for _, folder in { Translator.Folder, Translator.Folder .. "/translations" } do
+				if not isfolder(folder) then makefolder(folder) end
+			end
+		end
+		writefile(path, HttpService:JSONEncode(data))
+	end)
+end
+
+function Translator.LoadCache()
+	Translator.Cache, Translator.Count = {}, 0
+	if Translator.Language == "en" then return end
+	for source, result in Translator.Read(Translator.Folder .. "/translations/" .. Translator.Language .. ".json") or {} do
+		if type(source) == "string" and type(result) == "string" then
+			Translator.Cache[source] = result
+			Translator.Count += 1
+		end
+	end
+end
+
+function Translator.SaveCache()
+	if not Translator.Dirty then return end
+	Translator.Dirty = false
+	local path = Translator.Folder .. "/translations/" .. Translator.Language .. ".json"
+	local merged = Translator.Count < 6000 and Translator.Read(path) or {}
+	for source, result in Translator.Cache do merged[source] = result end
+	Translator.Write(path, merged)
+end
+
+function Translator.PlayerNames()
+	if os.clock() - Translator.NamesAt < 5 then return Translator.Names end
+	local names, seen = {}, {}
+	for _, player in Players:GetPlayers() do
+		for _, name in { player.Name, player.DisplayName } do
+			if #name >= 3 and not seen[name] then
+				seen[name] = true
+				table.insert(names, name)
+			end
+		end
+	end
+	table.sort(names, function(a, b) return #a > #b end)
+	Translator.Names, Translator.NamesAt = names, os.clock()
+	return names
+end
+
+function Translator.Template(text)
+	if #text > 300 or string.find(text, "[{}\128-\255]") and string.find(text, "[{}]") then return nil end
+	if string.find(text, "http", 1, true) or string.find(text, "discord.gg", 1, true) or string.find(text, "@", 1, true) then return nil end
+	if string.find(text, string.rep("%w", 20)) then return nil end
+	local values, marks = {}, {}
+	local function hold(value)
+		table.insert(values, value)
+		return "\1" .. string.char(1 + #values) .. "\1"
+	end
+	local function swap(source, pattern)
+		return (string.gsub(source, pattern, function(value)
+			if #values >= 20 or string.find(value, "\1", 1, true) then return nil end
+			return hold(value)
+		end))
+	end
+	local result = swap(swap(text, "<[^>]*>"), '"[^"]*"')
+	for _, name in Translator.PlayerNames() do
+		local from, to = string.find(result, name, 1, true)
+		while from and #values < 20 do
+			local before, after = string.sub(result, from - 1, from - 1), string.sub(result, to + 1, to + 1)
+			if from > 1 and string.find(before, "[%w_]") or string.find(after, "[%w_]") then
+				from, to = string.find(result, name, to + 1, true)
+			else
+				result = string.sub(result, 1, from - 1) .. hold(name) .. string.sub(result, to + 1)
+				from, to = string.find(result, name, from + 3, true)
+			end
+		end
+	end
+	result = swap(result, "%d[%d.,:]*%d")
+	result = swap(result, "%d")
+	if not string.find(string.gsub(result, "\1.\1", " "), "%a%a") then return nil end
+	local order = 0
+	result = string.gsub(result, "\1(.)\1", function(char)
+		order += 1
+		marks[order] = values[string.byte(char) - 1]
+		return "{" .. (order - 1) .. "}"
+	end)
+	return result, marks
+end
+
+function Translator.Fits(template, result)
+	if type(result) ~= "string" or result == "" then return false end
+	local function count(text)
+		local found, total = {}, 0
+		for index in string.gmatch(text, "{(%d+)}") do
+			if found[index] then return nil end
+			found[index], total = true, total + 1
+		end
+		return total, found
+	end
+	local wanted, names = count(template)
+	local got, present = count(result)
+	if wanted ~= got then return false end
+	for index in names do
+		if not present[index] then return false end
+	end
+	return true
+end
+
+function Translator.Segment(text, wanted)
+	local lead, body, tail = string.match(text, "^(%s*)(.-)(%s*)$")
+	if not string.find(body, "%a%a") then return text end
+	if string.find(body, "^%u[%u%d]?[%u%d]?[%u%d]?$") then return text end
+	local template, marks = Translator.Template(body)
+	if not template then return text end
+	local result = Translator.Cache[template]
+	if not result then
+		if wanted and not Translator.Failed[template] then table.insert(wanted, template) end
+		return text
+	end
+	return lead .. string.gsub(result, "{(%d+)}", function(index) return marks[tonumber(index) + 1] end) .. tail
+end
+
+function Translator.Translate(text, separator, wanted)
+	if string.find(text, "\n", 1, true) then
+		local lines = string.split(text, "\n")
+		for index, line in lines do lines[index] = Translator.Translate(line, separator, wanted) end
+		return table.concat(lines, "\n")
+	end
+	if separator and string.find(text, separator, 1, true) then
+		local parts = string.split(text, separator)
+		for index, part in parts do parts[index] = Translator.Segment(part, wanted) end
+		return table.concat(parts, separator)
+	end
+	return (Translator.Segment(text, wanted))
+end
+
+function Translator.Display(inst, entry, prop, text)
+	if entry.Raw == true or not Translator.Active() then return applyCase(text) end
+	local wanted = entry.Raw ~= "cached" and {} or nil
+	local result = Translator.Translate(text, entry.Split, wanted)
+	if wanted and #wanted > 0 then
+		local missing = Translator.Missing[inst]
+		if not missing then missing = {}; Translator.Missing[inst] = missing end
+		missing[prop] = wanted
+	elseif Translator.Missing[inst] then
+		Translator.Missing[inst][prop] = nil
+	end
+	return applyCase(result)
+end
+
+function Translator.Alias(text)
+	if not Translator.Active() then return "" end
+	local result = Translator.Translate(text)
+	return result ~= text and " " .. Translator.SwapCase(result, false) or ""
 end
 
 local function fontOf(weight)
@@ -366,15 +590,188 @@ local function setText(inst, text, prop)
 	local entry = Cased[inst]
 	if not entry then entry = {}; Cased[inst] = entry end
 	entry[prop] = text
-	inst[prop] = applyCase(text)
+	local shown = Translator.Display(inst, entry, prop, tostring(text))
+	entry[prop .. "Shown"] = shown
+	inst[prop] = shown
 end
+
+function Translator.Reapply()
+	for inst, entry in Cased do
+		for _, prop in { "Text", "PlaceholderText" } do
+			local raw = entry[prop]
+			if raw and entry[prop .. "Shown"] == inst[prop] then setText(inst, raw, prop) end
+		end
+	end
+end
+
+function Translator.Store(template, result)
+	if Translator.Fits(template, result) then
+		if not Translator.Cache[template] then Translator.Count += 1 end
+		Translator.Cache[template] = result
+		Translator.Dirty = true
+	else
+		Translator.Failed[template] = true
+	end
+end
+
+function Translator.Public(language, texts)
+	local query = table.concat(texts, "\n")
+	local encoded = string.gsub(query, "[^%w%-_%.~]", function(char) return string.format("%%%02X", string.byte(char)) end)
+	local ok, body = pcall(function()
+		return game:HttpGet("https://api.mymemory.translated.net/get?langpair=en%7C" .. (language == "tl" and "tl-PH" or language) .. "&q=" .. encoded)
+	end)
+	if not ok then return nil end
+	local decoded, data = pcall(HttpService.JSONDecode, HttpService, body)
+	if not decoded or type(data) ~= "table" or tonumber(data.responseStatus) ~= 200 or data.quotaFinished == true then return nil end
+	local text = type(data.responseData) == "table" and data.responseData.translatedText
+	if type(text) ~= "string" or string.find(text, "MYMEMORY WARNING", 1, true) then return nil end
+	text = string.gsub(string.gsub(string.gsub(text, "&#39;", "'"), "&quot;", '"'), "&amp;", "&")
+	local lines = string.split(text, "\n")
+	if #lines ~= #texts then return {} end
+	for index, line in lines do lines[index] = string.match(line, "^%s*(.-)%s*$") end
+	return lines
+end
+
+function Translator.Collect()
+	local batch, seen, visited = {}, {}, 0
+	for inst, props in Translator.Missing do
+		if not Cased[inst] or next(props) == nil then
+			Translator.Missing[inst] = nil
+			continue
+		end
+		visited += 1
+		if visited % 400 == 0 then task.wait() end
+		local shown, node = true, inst
+		while node and node:IsA("GuiObject") do
+			if not node.Visible then shown = false break end
+			node = node.Parent
+		end
+		if not shown or node == nil then continue end
+		local entry = Cased[inst]
+		if not entry then continue end
+		for _, wanted in props do
+			for _, template in wanted do
+				if seen[template] or Translator.Cache[template] or Translator.Failed[template] then continue end
+				entry.Asked = entry.Asked or {}
+				if not entry.Asked[template] then
+					if (entry.AskedCount or 0) >= 12 then continue end
+					entry.Asked[template], entry.AskedCount = true, (entry.AskedCount or 0) + 1
+				end
+				seen[template] = true
+				table.insert(batch, template)
+				if #batch >= 25 then return batch end
+			end
+		end
+	end
+	return batch
+end
+
+function Translator.Fetch(language, batch)
+	if Translator.Cloud and os.clock() >= Translator.CloudOff then
+		local results, limited = Translator.Cloud(language, batch)
+		if Translator.Language ~= language then return end
+		if results then
+			for index, template in batch do
+				local result = results[index]
+				if type(result) == "string" then Translator.Store(template, result) elseif not limited then Translator.Failed[template] = true end
+			end
+			if not limited then return true end
+			Translator.CloudOff = os.clock() + 1800
+			return true
+		end
+		Translator.CloudOff = os.clock() + 120
+	end
+	local from = 1
+	while from <= #batch do
+		local part, size = {}, 0
+		while from <= #batch and (#part == 0 or size + #batch[from] < 440) do
+			table.insert(part, batch[from])
+			size += #batch[from] + 1
+			from += 1
+		end
+		local results = Translator.Public(language, part)
+		if Translator.Language ~= language then return end
+		if not results then return false end
+		if #results == 0 and #part > 1 then
+			for _, template in part do
+				local single = Translator.Public(language, { template })
+				if Translator.Language ~= language then return end
+				if not single then return false end
+				Translator.Store(template, single[1])
+			end
+		else
+			for index, template in part do Translator.Store(template, results[index]) end
+		end
+		if from <= #batch and Translator.Active() then Translator.Reapply() end
+	end
+	return true
+end
+
+function Translator.Start(alive)
+	Translator.Alive = alive or Translator.Alive
+	if Translator.Running or not Translator.Active() or not Translator.Alive then return end
+	Translator.Running = true
+	task.spawn(function()
+		while Translator.Active() and Translator.Alive() do
+			local idle = true
+			if os.clock() >= Translator.RetryAt then
+				local batch = Translator.Collect()
+				if #batch > 0 then
+					idle = false
+					local ok, done = pcall(Translator.Fetch, Translator.Language, batch)
+					if ok and done then
+						Translator.Failures = 0
+					elseif not ok or done == false then
+						Translator.Failures += 1
+						Translator.RetryAt = os.clock() + math.min(900, 15 * 2 ^ Translator.Failures)
+					end
+					if Translator.Active() then Translator.Reapply() end
+				end
+			end
+			if idle then Translator.SaveCache() end
+			task.wait(0.25)
+		end
+		Translator.SaveCache()
+		Translator.Running = false
+	end)
+end
+
+function Translator.Configure(language, enabled, save)
+	if language ~= Translator.Language then
+		Translator.SaveCache()
+		Translator.Language = language
+		Translator.LoadCache()
+		Translator.Failed, Translator.RetryAt, Translator.Failures = {}, 0, 0
+		for _, entry in Cased do entry.Asked, entry.AskedCount = nil, nil end
+	end
+	Translator.Enabled = enabled
+	table.clear(Translator.Missing)
+	if save then Translator.Write(Translator.File, { Language = language, Auto = enabled }) end
+	Translator.Reapply()
+	Translator.Start()
+end
+
+function Translator.Load()
+	local saved = Translator.Read(Translator.File)
+	local language = Translator.Detect()
+	if saved then
+		for _, entry in Translator.Languages do
+			if entry[1] == saved.Language then language = entry[1] end
+		end
+	end
+	Translator.Language, Translator.Enabled = language, not saved or saved.Auto ~= false
+	Translator.LoadCache()
+end
+Translator.Load()
 
 local function applyTextSettings()
 	local boost = FontBoost[FontFamily] or 0
 	for inst, entry in Cased do
+		local pending = {}
 		for prop, raw in entry do
-			if prop == "Text" or prop == "PlaceholderText" then inst[prop] = applyCase(raw) end
+			if prop == "Text" or prop == "PlaceholderText" then table.insert(pending, { prop, raw }) end
 		end
+		for _, change in pending do setText(inst, change[2], change[1]) end
 		inst.FontFace = fontOf(entry.Weight)
 		if not entry.FixedSize then
 			entry.BaseSize = entry.BaseSize or inst.TextSize - AppliedBoost
@@ -407,7 +804,9 @@ local function new(class, props, parent)
 	end
 	local bg, fg, radius, border
 	if props then
+		if Cased[inst] then Cased[inst].Raw, Cased[inst].Split = props.Raw, props.Split end
 		for key, value in props do
+			if key == "Raw" or key == "Split" then continue end
 			if key == "Bg" then bg = value
 			elseif key == "Fg" then fg = value
 			elseif key == "Radius" then radius = value
@@ -461,7 +860,7 @@ local function label(parent, o)
 	local size, rowH = o.TextSize or 12, o.RowH or Metrics.Row
 	local x = o.X or 0
 	return new("TextLabel", {
-		Fg = o.Fg or "Text", Text = o.Text or "", TextSize = size, Weight = o.Weight, TextTruncate = o.Truncate,
+		Fg = o.Fg or "Text", Text = o.Text or "", TextSize = size, Weight = o.Weight, TextTruncate = o.Truncate, Raw = o.Raw, Split = o.Split,
 		TextTransparency = o.TextTransparency, ZIndex = o.ZIndex,
 		Position = Offset(x, (o.Y or 0) + capOffset(rowH, size)),
 		Size = o.W and Offset(o.W, rowH) or Dim2(1, -x - (o.Right or 0), 0, rowH),
@@ -934,7 +1333,7 @@ local function makeChip(parent, text, anchorRight, outerHeight)
 		AnchorPoint = anchorRight and Vec2(1, 0) or nil,
 	}, parent)
 	addGradient(chip)
-	local caption = label(chip, { Fg = "InactiveText", Text = text, TextSize = 11, X = 4, RowH = height })
+	local caption = label(chip, { Raw = true, Fg = "InactiveText", Text = text, TextSize = 11, X = 4, RowH = height })
 	return chip, caption
 end
 
@@ -1255,7 +1654,7 @@ end
 function Section:Label(options)
 	local name = options.Name or options.Text
 	local item = self:_item(Metrics.Row, "Label", name, false)
-	local text = label(item.Frame, { Text = name, Truncate = Enum.TextTruncate.AtEnd, Fg = options.Risky and function() return Current.Risky or RISKY end or nil })
+	local text = label(item.Frame, { Raw = options.Raw, Text = name, Truncate = Enum.TextTruncate.AtEnd, Fg = options.Risky and function() return Current.Risky or RISKY end or nil })
 	item.Label = text
 	local object = { Item = item, Instance = text }
 	function object:Set(value) setText(text, value) end
@@ -1564,7 +1963,7 @@ local function buildDropdown(win, parent, options)
 	addGradient(input)
 	local stroke = new("UIStroke", { ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Thickness = 1 }, input)
 	bind(stroke, "Color", function() return dropdown.Open and Current.Accent or Current.Outline end)
-	local value = label(input, { Fg = "InactiveText", TextSize = 13, X = 7, RowH = Metrics.InputH - 2, Right = 28, Truncate = Enum.TextTruncate.AtEnd })
+	local value = label(input, { Raw = options.Raw, Split = options.Multi and ", " or nil, Fg = "InactiveText", TextSize = 13, X = 7, RowH = Metrics.InputH - 2, Right = 28, Truncate = Enum.TextTruncate.AtEnd })
 	makeIcon(input, "layout", 14, "InactiveText", "Element", { AnchorPoint = Vec2(1, 0), Position = Dim2(1, -5, 0, 5) })
 
 	local panel = new("TextButton", { Bg = "Background", BackgroundTransparency = 1, Radius = Metrics.Radius, Visible = false, Size = Offset(10, 0) }, win.Dropdowns)
@@ -1598,9 +1997,9 @@ local function buildDropdown(win, parent, options)
 
 	local function filtered()
 		if not searching or query == "" then return dropdown.Options end
-		local needle, result = string.lower(query), {}
+		local needle, result = Translator.SwapCase(query, false), {}
 		for _, option in dropdown.Options do
-			if string.find(string.lower(tostring(option)), needle, 1, true) then table.insert(result, option) end
+			if string.find(string.lower(tostring(option)) .. (options.Raw and "" or Translator.Alias(tostring(option))), needle, 1, true) then table.insert(result, option) end
 		end
 		return result
 	end
@@ -1680,7 +2079,7 @@ local function buildDropdown(win, parent, options)
 			}, list)
 			row.Bar = new("Frame", { Bg = "Accent", BackgroundTransparency = 1, Position = Offset(7, 6), Size = Offset(2, 12) }, row.Button)
 			row.Text = label(row.Button, {
-				Text = tostring(option), X = 8, TextSize = 13, RowH = Metrics.ListRowH, Right = 18, Truncate = Enum.TextTruncate.AtEnd, TextTransparency = 1,
+				Raw = options.Raw, Text = tostring(option), X = 8, TextSize = 13, RowH = Metrics.ListRowH, Right = 18, Truncate = Enum.TextTruncate.AtEnd, TextTransparency = 1,
 				Fg = function() return isSelected(option) and Current.Text or Current.InactiveText end,
 			})
 			row.TextY = row.Text.Position.Y.Offset
@@ -1906,7 +2305,7 @@ function Section:Listbox(options)
 			NoFade[row.Button] = true
 			row.Bar = new("Frame", { Bg = "Accent", BackgroundTransparency = 1, Position = Offset(6, 6), Size = Offset(2, 12) }, row.Button)
 			row.Text = label(row.Button, {
-				Text = option, X = 8, TextSize = 13, RowH = Metrics.ListRowH, Right = 18, Truncate = Enum.TextTruncate.AtEnd,
+				Raw = options.Raw, Text = option, X = 8, TextSize = 13, RowH = Metrics.ListRowH, Right = 18, Truncate = Enum.TextTruncate.AtEnd,
 				Fg = function() return listbox.Value == option and Current.Text or Current.InactiveText end,
 			})
 			row.TextY = row.Text.Position.Y.Offset
@@ -2200,7 +2599,7 @@ function Window:SetHotkeyActive(object, active)
 	if shouldShow and not entry then
 		local frame = new("Frame", { Bg = "Background", Size = Offset(40, 24), Radius = Metrics.FloatRadius, Border = "Outline", Visible = false }, self.Hotkeys)
 		new("Frame", { Bg = "Accent", Position = Offset(1, 5), Size = Offset(2, 14), Radius = Metrics.SmallRadius }, frame)
-		local text = label(frame, { TextSize = 12, X = Metrics.Pad, RowH = 24, Weight = Enum.FontWeight.SemiBold })
+		local text = label(frame, { Split = " - ", TextSize = 12, X = Metrics.Pad, RowH = 24, Weight = Enum.FontWeight.SemiBold })
 		entry = { Frame = frame, Label = text, Fader = newFader(frame) }
 		self.HotkeyEntries[object] = entry
 		table.insert(self.HotkeyOrder, object)
@@ -2241,7 +2640,7 @@ function Window:Notify(options)
 	local kind = NotifyKinds[kindName] or NotifyKinds.success
 	local frame = new("Frame", { Bg = "Background", Size = Offset(60, 28), Radius = Metrics.FloatRadius, Border = kind.Border and function() return kind.Border end or "Outline", Visible = false }, self.Notifications)
 	makeIcon(frame, options.Icon or kind.Icon, 14, function() return kind.Color end, "Background", { Position = Offset(8, 7) })
-	local text = label(frame, { Text = tostring(options.Text or ""), TextSize = 12, X = 28, RowH = 28, W = 560 })
+	local text = label(frame, { Raw = options.Raw, Text = tostring(options.Text or ""), TextSize = 12, X = 28, RowH = 28, W = 560 })
 	text.TextWrapped = true
 	text.TextYAlignment = Enum.TextYAlignment.Top
 	text.Size = Offset(560, 2000)
@@ -2914,14 +3313,15 @@ function Window:_buildSearch()
 			table.insert(list, item)
 		end
 		for order, section in self.Sections do
-			local sectionName = string.lower(section.Name or "")
-			local path = string.lower(section.Tab.Name or "") .. " " .. sectionName .. " "
+			local sectionName = string.lower(section.Name or "") .. Translator.Alias(section.Name or "")
+			local path = string.lower(section.Tab.Name or "") .. Translator.Alias(section.Tab.Name or "") .. " " .. sectionName .. " "
 			local group = { Icon = section.IconName, Title = section.Name, Detail = section.Tab.Name, Rows = {}, Order = order, Rank = matches(sectionName) and 2 or 5 }
 			for _, item in owned[section] or {} do
 				local name = string.lower(item.Name)
-				if matches(path .. name) then
-					local at = name:find(query, 1, true)
-					local rank = name == query and 1 or at == 1 and 2 or at and 3 or matches(name) and 4 or 5
+				local full = name .. Translator.Alias(item.Name)
+				if matches(path .. full) then
+					local at = full:find(query, 1, true)
+					local rank = name == query and 1 or at == 1 and 2 or at and 3 or matches(full) and 4 or 5
 					group.Rank = math.min(group.Rank, rank)
 					table.insert(group.Rows, { Name = item.Name, Entry = item, Value = self:_itemValue(item), Rank = rank, Order = #group.Rows })
 				end
@@ -2947,7 +3347,7 @@ function Window:_buildSearch()
 		if not search.Open then return end
 		pane.Clear()
 		pane.Layout(topH)
-		local query = string.lower(box.Text):match("^%s*(.-)%s*$")
+		local query = Translator.SwapCase(box.Text, false):match("^%s*(.-)%s*$")
 		local groups = collect(query)
 		local rowH = touch and 32 or 22
 		local pad = touch and 4 or 7
@@ -2973,7 +3373,7 @@ function Window:_buildSearch()
 					side2 = 26
 				elseif value then
 					side2 = floor(width * 0.36)
-					local text = label(hit, { Fg = "InactiveText", Text = value, TextSize = 12, RowH = rowH, X = width - 10 - side2, W = side2 - 6, Truncate = Enum.TextTruncate.AtEnd })
+					local text = label(hit, { Raw = "cached", Fg = "InactiveText", Text = value, TextSize = 12, RowH = rowH, X = width - 10 - side2, W = side2 - 6, Truncate = Enum.TextTruncate.AtEnd })
 					text.TextXAlignment = Enum.TextXAlignment.Right
 				end
 				label(hit, { Text = data.Name, X = 5, RowH = rowH, Right = side2 + 4, Truncate = Enum.TextTruncate.AtEnd })
@@ -3345,7 +3745,7 @@ function Window:_previewConfig(json, name)
 	back.MouseButton1Click:Connect(function() self:ClosePane() end)
 	right += 60 + Metrics.Pad
 	local title = new("TextLabel", {
-		Fg = "Text", Text = name, TextSize = 15, Weight = Enum.FontWeight.SemiBold, TextTruncate = Enum.TextTruncate.AtEnd,
+		Raw = true, Fg = "Text", Text = name, TextSize = 15, Weight = Enum.FontWeight.SemiBold, TextTruncate = Enum.TextTruncate.AtEnd,
 		Position = Offset(Metrics.Pad, Metrics.Pad - 1), Size = Dim2(1, -Metrics.Pad - right, 0, 17),
 	}, pane.Top)
 	title.TextYAlignment = Enum.TextYAlignment.Center
@@ -3384,7 +3784,7 @@ function Window:_previewConfig(json, name)
 					if color then
 						new("Frame", { BackgroundColor3 = color, BackgroundTransparency = 0, Position = Offset(x, top + floor((rowH - 12) / 2)), Size = Offset(12, 12), Radius = Metrics.Radius, Border = "Outline" }, card)
 					end
-					label(card, { Fg = fg, Text = text, X = x + inset, Y = top + (line or 0) * 15, RowH = rowH, W = valueW - 10 - inset, Truncate = Enum.TextTruncate.AtEnd })
+					label(card, { Raw = "cached", Fg = fg, Text = text, X = x + inset, Y = top + (line or 0) * 15, RowH = rowH, W = valueW - 10 - inset, Truncate = Enum.TextTruncate.AtEnd })
 				end
 				local swatch = data.Object.Swatch
 				cell(Metrics.Pad + nameW, data.Before, "InactiveText", swatch and data.Row.Before[1])
@@ -3559,6 +3959,22 @@ function Window:_cloud(method, path, body)
 	return true, decoded
 end
 
+function Translator.Cloud(language, texts)
+	local send, key = cloudSender(), cloudKey()
+	if not send or not key or CloudDefaultUrl == "" then return nil end
+	local env = typeof(getgenv) == "function" and getgenv() or {}
+	local base = typeof(env.NobulemCloudUrl) == "string" and env.NobulemCloudUrl or CloudDefaultUrl
+	local ok, response = pcall(send, {
+		Url = (string.gsub(base, "/+$", "")) .. "/translate", Method = "POST",
+		Body = HttpService:JSONEncode({ lang = language, texts = texts }),
+		Headers = { ["Content-Type"] = "application/json", ["X-Nobulem-Key"] = key },
+	})
+	if not ok or typeof(response) ~= "table" or tonumber(response.StatusCode) ~= 200 then return nil end
+	local decoded, data = pcall(HttpService.JSONDecode, HttpService, response.Body)
+	if not decoded or type(data) ~= "table" or data.ok ~= true or type(data.texts) ~= "table" then return nil end
+	return data.texts, data.limited == true
+end
+
 function Window:_cloudScope()
 	return "?scope=" .. urlEncode(self.ConfigFolder)
 end
@@ -3684,7 +4100,7 @@ function Window:_buildMarketplace(job, refreshLocal)
 		query = value
 		job(function() self._marketSearch(false) end)
 	end })
-	local results = browse:Listbox({ Height = 265, Empty = "No configs found", Options = {}, Callback = function(value)
+	local results = browse:Listbox({ Raw = true, Height = 265, Empty = "No configs found", Options = {}, Callback = function(value)
 		current = shown[value]
 		self._marketShow()
 	end })
@@ -3693,11 +4109,11 @@ function Window:_buildMarketplace(job, refreshLocal)
 	end })
 
 	local selected = market:Section({ Name = "Selected", Icon = "cube", Side = 2 })
-	local titleLabel = selected:Label({ Name = "Pick a config" })
-	local authorLabel = selected:Label({ Name = " " })
+	local titleLabel = selected:Label({ Name = "Pick a config", Raw = "cached" })
+	local authorLabel = selected:Label({ Name = " ", Raw = true })
 	local statsLabel = selected:Label({ Name = " " })
 	local descLabels = {}
-	for index = 1, 3 do descLabels[index] = selected:Label({ Name = " " }) end
+	for index = 1, 3 do descLabels[index] = selected:Label({ Name = " ", Raw = true }) end
 
 	function self._marketShow()
 		if not current then
@@ -3789,7 +4205,7 @@ function Window:_buildMarketplace(job, refreshLocal)
 		end)
 	end })
 	publish:Label({ Name = "Your listings" })
-	local mine = publish:Listbox({ Height = 97, Empty = "Nothing published yet", Options = {}, Callback = function(value)
+	local mine = publish:Listbox({ Raw = true, Height = 97, Empty = "Nothing published yet", Options = {}, Callback = function(value)
 		mineSelected = mineShown[value]
 	end })
 	publish:Button({ Name = "Update With Current Settings", Callback = function()
@@ -3999,7 +4415,7 @@ function Window:BuildSettings(tab)
 	local autoloadList
 	local profiles = tab:Section({ Name = "Profiles", Icon = "cube", Side = 1 })
 	profiles:Label({ Name = "Configs" })
-	local listbox = profiles:Listbox({ Height = 177, Empty = "No configs yet", Options = self:ListConfigs(), Callback = function(value) selected = value end })
+	local listbox = profiles:Listbox({ Raw = true, Height = 177, Empty = "No configs yet", Options = self:ListConfigs(), Callback = function(value) selected = value end })
 	local nameBox = profiles:Textbox({ Placeholder = "Config name", NoSave = true })
 	local function refreshList()
 		local names = self:ListConfigs()
@@ -4046,7 +4462,7 @@ function Window:BuildSettings(tab)
 		autoloadOn = value
 		storeAutoload()
 	end })
-	autoloadList = autoload:Dropdown({ Name = "Config", Options = self:ListConfigs(), Default = saved, Empty = "No configs yet", NoSave = true, Callback = function(value)
+	autoloadList = autoload:Dropdown({ Raw = true, Name = "Config", Options = self:ListConfigs(), Default = saved, Empty = "No configs yet", NoSave = true, Callback = function(value)
 		autoloadName = value
 		storeAutoload()
 	end })
@@ -4055,7 +4471,7 @@ function Window:BuildSettings(tab)
 		local cloudSelected
 		local cloudBusy = false
 		local cloud = tab:Section({ Name = "Cloud", Icon = "cube", Side = 1 })
-		local cloudList = cloud:Listbox({ Height = 121, Empty = "No cloud configs yet", Options = {}, Callback = function(value) cloudSelected = value end })
+		local cloudList = cloud:Listbox({ Raw = true, Height = 121, Empty = "No cloud configs yet", Options = {}, Callback = function(value) cloudSelected = value end })
 		local cloudName = cloud:Textbox({ Placeholder = "Cloud config name", NoSave = true })
 		local function cloudJob(job)
 			if cloudBusy then return end
@@ -4164,8 +4580,23 @@ function Window:BuildSettings(tab)
 		end)
 	end
 
+	local languageNames, languageCodes, languageName = {}, {}, nil
+	for _, entry in Translator.Languages do
+		local name = entry[1] .. "  ·  " .. entry[2]
+		table.insert(languageNames, name)
+		languageCodes[name] = entry[1]
+		if entry[1] == Translator.Language then languageName = name end
+	end
+	local language = tab:Section({ Name = "Language", Icon = "globe", Side = 2 })
+	language:Dropdown({ Raw = true, Name = "Language", Options = languageNames, Default = languageName, NoSave = true, Callback = function(value)
+		Translator.Configure(languageCodes[value] or "en", Translator.Enabled, true)
+	end })
+	language:Toggle({ Name = "Auto-translate everything", Default = Translator.Enabled, NoSave = true, Callback = function(value)
+		Translator.Configure(Translator.Language, value, true)
+	end })
+
 	local theming = tab:Section({ Name = "Theming", Icon = "cube", Side = 2 })
-	theming:Dropdown({ Name = "Theme", Options = ThemeOrder, Default = self.ThemeName, MaxRows = 11, NoSave = true, Callback = function(value) self:ApplyTheme(value) end })
+	theming:Dropdown({ Raw = true, Name = "Theme", Options = ThemeOrder, Default = self.ThemeName, MaxRows = 11, NoSave = true, Callback = function(value) self:ApplyTheme(value) end })
 	theming:Dropdown({ Name = "Casing", Options = Casings, Default = "Lower Case", NoSave = true, Callback = function(value) self:SetCasing(value) end })
 	theming:Divider()
 	for _, pair in ThemeKeys do
@@ -4191,7 +4622,7 @@ function Window:BuildSettings(tab)
 	menu:Toggle({ Name = "Snowfall", Default = self.SnowLayer ~= nil and self.SnowLayer.Visible, NoSave = true, Callback = function(value) self:SetSnow(value) end })
 	menu:Toggle({ Name = "Silent Execute", Default = readSilent(), NoSave = true, Callback = writeSilent })
 	menu:Slider({ Name = "Auto Close Next Execute", Min = 0, Max = 60, Default = readAutoClose(self), Suffix = "s", NoSave = true, Callback = function(value) writeAutoClose(self, value) end })
-	menu:Dropdown({ Name = "Font", Options = FontOrder, Default = "Builder Sans", NoSave = true, Callback = function(value) self:SetFont(value) end })
+	menu:Dropdown({ Raw = true, Name = "Font", Options = FontOrder, Default = "Builder Sans", NoSave = true, Callback = function(value) self:SetFont(value) end })
 	menu:Dropdown({ Name = "Text Weight", Options = WeightOrder, Default = BodyWeight.Name, NoSave = true, Callback = function(value) self:SetTextWeight(value) end })
 
 	local closeAfter = readAutoClose(self)
@@ -4211,7 +4642,7 @@ function Window:_buildWatermark(options)
 	local frame = new("Frame", { Bg = "Background", Size = Offset(298, 28), Radius = Metrics.FloatRadius, Border = "Outline", Active = true }, self.Screen)
 	self:_trackLogo(makeIcon(frame, self.Logo or "logo", 16, self.LogoColor, "Background", { Position = Offset(8, 6) }))
 	local function text(value, size, weight)
-		return label(frame, { Text = value, TextSize = size, Weight = weight, RowH = 28, W = 10 })
+		return label(frame, { Raw = true, Text = value, TextSize = size, Weight = weight, RowH = 28, W = 10 })
 	end
 	local function sep()
 		return new("Frame", { Bg = "Outline", Position = Offset(0, 7), Size = Offset(1, 14) }, frame)
@@ -4493,6 +4924,7 @@ function Blossom.new(options)
 	guiParent(screen)
 	win.Screen = screen
 	ScreenRef = screen
+	Translator.Start(function() return LastWindow ~= nil and LastWindow.Screen ~= nil and LastWindow.Screen.Parent ~= nil end)
 
 	local holder = new("Frame", {
 		Name = "Window", AnchorPoint = Vec2(0.5, 0.5), Size = Offset(win.Width, win.Height), ZIndex = 10,
@@ -4513,7 +4945,7 @@ function Blossom.new(options)
 	win:_trackLogo(makeIcon(sidebar, win.Logo or "logo", logoSize, win.LogoColor, "Background", { Position = Offset(logoX, 25 - logoSize / 2) }))
 	local titleX = logoX + logoSize + 8
 	local titleW = Metrics.SidebarW - titleX - Metrics.Pad
-	local title = label(sidebar, { Text = win.Title, TextSize = 16, Weight = Enum.FontWeight.Bold, X = titleX, Y = 11, RowH = 28, W = titleW })
+	local title = label(sidebar, { Raw = true, Text = win.Title, TextSize = 16, Weight = Enum.FontWeight.Bold, X = titleX, Y = 11, RowH = 28, W = titleW })
 	Cased[title].FixedSize = true
 	local function fitTitle()
 		local size = 16
@@ -5287,7 +5719,7 @@ function Blossom.Obsidian(defaults)
 			end
 			local dropdown = section:Dropdown({
 				Name = info.Text or tostring(idx), Options = values, Default = default, Multi = info.Multi == true,
-				MaxRows = 8, Flag = idx, NoSave = info.NoSave, Search = info.Searchable,
+				Raw = info.SpecialType == "Player" or nil, MaxRows = 8, Flag = idx, NoSave = info.NoSave, Search = info.Searchable,
 			})
 			element(dropdown, self, idx, Options, "Dropdown", info.Callback)
 			dropdown.Values = values
