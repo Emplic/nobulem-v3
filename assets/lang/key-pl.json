@@ -68,5 +68,14 @@
  "Press Unlock to retry.": "Naciśnij Odblokuj, by spróbować ponownie.",
  "PC": "PC",
  "Mobile": "Mobile",
- "Console": "Konsola"
+ "Console": "Konsola",
+ "nobulem.wtf doesn't support this game yet.": "nobulem.wtf nie obsługuje jeszcze tej gry.",
+ "{0} is under maintenance. Try again later.": "{0} jest w trakcie konserwacji. Spróbuj później.",
+ "You're in the lobby. Join a game, then execute again.": "Jesteś w lobby. Dołącz do gry i uruchom ponownie.",
+ "{0} isn't set up on Luarmor yet.": "{0} nie jest jeszcze skonfigurowane w Luarmor.",
+ "{0} is discontinued for now. Try again later.": "{0} jest na razie wycofane. Spróbuj później.",
+ "The key system failed to open: {0}": "Nie udało się otworzyć systemu kluczy: {0}",
+ "Under maintenance": "przerwa techniczna",
+ "Please don't run older copies until it's back.": "nie używaj starszych kopii do czasu powrotu.",
+ "Close": "zamknij"
 }

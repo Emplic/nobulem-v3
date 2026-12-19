@@ -68,5 +68,14 @@
  "Press Unlock to retry.": "फिर कोशिश के लिए अनलॉक दबाओ।",
  "PC": "PC",
  "Mobile": "Mobile",
- "Console": "Console"
+ "Console": "Console",
+ "nobulem.wtf doesn't support this game yet.": "nobulem.wtf अभी इस गेम को सपोर्ट नहीं करता।",
+ "{0} is under maintenance. Try again later.": "{0} मेंटेनेंस में है। बाद में कोशिश करो।",
+ "You're in the lobby. Join a game, then execute again.": "आप लॉबी में हैं। गेम में जाओ, फिर दोबारा चलाओ।",
+ "{0} isn't set up on Luarmor yet.": "{0} अभी Luarmor पर सेट नहीं है।",
+ "{0} is discontinued for now. Try again later.": "{0} फिलहाल बंद है। बाद में कोशिश करो।",
+ "The key system failed to open: {0}": "कुंजी सिस्टम नहीं खुला: {0}",
+ "Under maintenance": "मेंटेनेंस जारी",
+ "Please don't run older copies until it's back.": "वापस आने तक पुरानी कॉपी मत चलाओ।",
+ "Close": "बंद करो"
 }

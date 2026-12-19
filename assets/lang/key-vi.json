@@ -68,5 +68,14 @@
  "Press Unlock to retry.": "Nhấn Mở khóa để thử lại.",
  "PC": "PC",
  "Mobile": "Mobile",
- "Console": "Console"
+ "Console": "Console",
+ "nobulem.wtf doesn't support this game yet.": "nobulem.wtf chưa hỗ trợ game này.",
+ "{0} is under maintenance. Try again later.": "{0} đang bảo trì. Hãy thử lại sau.",
+ "You're in the lobby. Join a game, then execute again.": "Bạn đang ở sảnh. Vào trận rồi chạy lại.",
+ "{0} isn't set up on Luarmor yet.": "{0} chưa được thiết lập trên Luarmor.",
+ "{0} is discontinued for now. Try again later.": "{0} tạm thời ngừng hỗ trợ. Hãy thử lại sau.",
+ "The key system failed to open: {0}": "Không mở được hệ thống khóa: {0}",
+ "Under maintenance": "đang bảo trì",
+ "Please don't run older copies until it's back.": "đừng chạy bản cũ cho đến khi hoạt động lại.",
+ "Close": "đóng"
 }

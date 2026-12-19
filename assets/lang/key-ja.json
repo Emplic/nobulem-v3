@@ -68,5 +68,14 @@
  "Press Unlock to retry.": "「解除」を押して再試行してください。",
  "PC": "PC",
  "Mobile": "Mobile",
- "Console": "Console"
+ "Console": "Console",
+ "nobulem.wtf doesn't support this game yet.": "nobulem.wtf はまだこのゲームに対応していません。",
+ "{0} is under maintenance. Try again later.": "{0} はメンテナンス中です。後でもう一度お試しください。",
+ "You're in the lobby. Join a game, then execute again.": "ロビーにいます。ゲームに参加してから再実行してください。",
+ "{0} isn't set up on Luarmor yet.": "{0} はまだ Luarmor に設定されていません。",
+ "{0} is discontinued for now. Try again later.": "{0} は現在提供を停止しています。後でもう一度お試しください。",
+ "The key system failed to open: {0}": "キーシステムを開けませんでした: {0}",
+ "Under maintenance": "メンテナンス中",
+ "Please don't run older copies until it's back.": "再開まで古いコピーを実行しないでください。",
+ "Close": "閉じる"
 }

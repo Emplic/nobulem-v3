@@ -68,5 +68,14 @@
  "Press Unlock to retry.": "Stiskněte Odemknout pro opakování.",
  "PC": "PC",
  "Mobile": "Mobil",
- "Console": "Konzole"
+ "Console": "Konzole",
+ "nobulem.wtf doesn't support this game yet.": "nobulem.wtf tuto hru zatím nepodporuje.",
+ "{0} is under maintenance. Try again later.": "{0} má údržbu. Zkus to později.",
+ "You're in the lobby. Join a game, then execute again.": "Jsi v lobby. Připoj se do hry a spusť to znovu.",
+ "{0} isn't set up on Luarmor yet.": "{0} ještě není nastaven na Luarmoru.",
+ "{0} is discontinued for now. Try again later.": "{0} je zatím ukončen. Zkus to později.",
+ "The key system failed to open: {0}": "Systém klíčů se nepodařilo otevřít: {0}",
+ "Under maintenance": "probíhá údržba",
+ "Please don't run older copies until it's back.": "do návratu nespouštěj starší kopie.",
+ "Close": "zavřít"
 }

@@ -68,5 +68,14 @@
  "Press Unlock to retry.": "Pindutin ang Unlock para subukang muli.",
  "PC": "PC",
  "Mobile": "Mobile",
- "Console": "Console"
+ "Console": "Console",
+ "nobulem.wtf doesn't support this game yet.": "Hindi pa suportado ng nobulem.wtf ang larong ito.",
+ "{0} is under maintenance. Try again later.": "Naka-maintenance ang {0}. Subukan ulit mamaya.",
+ "You're in the lobby. Join a game, then execute again.": "Nasa lobby ka. Sumali sa laro, saka i-execute ulit.",
+ "{0} isn't set up on Luarmor yet.": "Hindi pa naka-set up ang {0} sa Luarmor.",
+ "{0} is discontinued for now. Try again later.": "Itinigil muna ang {0}. Subukan ulit mamaya.",
+ "The key system failed to open: {0}": "Hindi nabuksan ang key system: {0}",
+ "Under maintenance": "naka-maintenance",
+ "Please don't run older copies until it's back.": "huwag gumamit ng lumang kopya muna.",
+ "Close": "isara"
 }

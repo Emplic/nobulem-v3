@@ -1,3 +1,49 @@
+local Translate
+do
+    local HttpService = game:GetService("HttpService")
+    local Codes = { "en", "es", "pt-BR", "fr", "de", "it", "nl", "pl", "ru", "uk", "tr", "ar", "id", "ms", "vi", "th", "tl", "ja", "ko", "zh-CN", "zh-TW", "hi", "ro", "cs", "hu", "sv" }
+    local Words, Code
+
+    local function Load(path)
+        local ok, data = pcall(function() return isfile(path) and HttpService:JSONDecode(readfile(path)) end)
+        return ok and type(data) == "table" and data or nil
+    end
+
+    local function Language()
+        local saved = Load("nobulem/language.json")
+        if saved and saved.Auto == false then return "en" end
+        if saved and table.find(Codes, saved.Language) then return saved.Language end
+        local ok, locale = pcall(function() return game:GetService("LocalizationService").RobloxLocaleId end)
+        locale = ok and string.lower(tostring(locale)) or "en"
+        local prefix = string.match(locale, "^%a+") or "en"
+        if prefix == "zh" then
+            for _, tag in ipairs({ "tw", "hant", "hk" }) do
+                if string.find(locale, tag, 1, true) then return "zh-TW" end
+            end
+            return "zh-CN"
+        end
+        if prefix == "pt" then return "pt-BR" end
+        if prefix == "fil" then return "tl" end
+        return table.find(Codes, prefix) and prefix or "en"
+    end
+
+    Translate = function(template, value)
+        Code = Code or Language()
+        if Code ~= "en" then
+            Words = Words or Load("nobulem/translations/key-" .. Code .. ".json") or {}
+            if not Words[template] and not Words.Fetched then
+                local ok, data = pcall(function()
+                    return HttpService:JSONDecode(game:HttpGet("https://raw.githubusercontent.com/Emplic/nobulem-v3/main/assets/lang/key-" .. Code .. ".json"))
+                end)
+                if ok and type(data) == "table" then Words = data end
+                Words.Fetched = true
+            end
+        end
+        local text = Code ~= "en" and type(Words[template]) == "string" and Words[template] or template
+        return (string.gsub(text, "{0}", function() return tostring(value) end))
+    end
+end
+
 local Notify
 do
     local TweenService = game:GetService("TweenService")
@@ -249,11 +295,11 @@ local function ShowMaintenance(name)
     New("Frame", { Bg = Theme.Tab, Position = Offset(7, 10), Size = Offset(2, 2), Radius = FULL }, icon)
     Label(section, name, 27, 0, 16, 12, Theme.InactiveText)
     local card = New("Frame", { Bg = Theme.Inline, Position = Offset(1, 25), Size = Dim2(1, -2, 1, -26), Radius = 4, Border = Theme.Outline }, section)
-    Label(card, "Under maintenance", 9, 10, 28, 26, Theme.Accent, Enum.FontWeight.Bold, Enum.TextXAlignment.Center, 9)
-    Label(card, "Please don't run older copies until it's back.", 9, 43, 16, 12, Theme.InactiveText, nil, Enum.TextXAlignment.Center, 9)
+    Label(card, Translate("Under maintenance"), 9, 10, 28, 26, Theme.Accent, Enum.FontWeight.Bold, Enum.TextXAlignment.Center, 9)
+    Label(card, Translate("Please don't run older copies until it's back."), 9, 43, 16, 12, Theme.InactiveText, nil, Enum.TextXAlignment.Center, 9)
     local close = New("TextButton", { Bg = Theme.Element, Position = Offset(9, 74), Size = Dim2(1, -18, 0, 26), Radius = 3, Border = Theme.Outline }, card)
     New("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.new(1, 1, 1), Theme.Gradient) }, close)
-    Label(close, "Close", 6, 0, 26, 13, Theme.Text, nil, Enum.TextXAlignment.Center, 6)
+    Label(close, Translate("Close"), 6, 0, 26, 13, Theme.Text, nil, Enum.TextXAlignment.Center, 6)
     Hover(close, Theme.Element)
 
     local snowing
@@ -489,7 +535,7 @@ local Games = {
     {
         PlaceIds        = {
             136406881576517, 13883059853, 11468075017, 5956785391, 9627847912, 75556147183481,
-            16205713724, 17047024836, 109676363279588, 130395143593224,
+            16205713724, 17047024836, 109676363279588, 130395143593224, 76545296926496,
         },
         UniverseId      = 5595353122,
         GameName        = "Project Slayers 2",
@@ -754,7 +800,7 @@ end
 
 local cfg = ResolveGame(game.PlaceId)
 if not cfg then
-    Notify("nobulem.wtf doesn't support this game yet.", "error", 10)
+    Notify(Translate("nobulem.wtf doesn't support this game yet."), "error", 10)
     getgenv().nobulem_loader_started = nil
     return
 end
@@ -762,7 +808,7 @@ end
 local ResolvedName = (cfg.PlaceNames and cfg.PlaceNames[game.PlaceId]) or cfg.GameName
 
 if cfg.Maintenance then
-    Notify(ResolvedName .. " is under maintenance. Try again later.", "error", 20)
+    Notify(Translate("{0} is under maintenance. Try again later.", ResolvedName), "error", 20)
     local previous = LoaderEnv.nobulem_maintenance_gui
     if typeof(previous) == "Instance" then pcall(function() previous:Destroy() end) end
     local shown, gui = pcall(ShowMaintenance, ResolvedName)
@@ -772,20 +818,20 @@ if cfg.Maintenance then
 end
 
 if cfg.LobbyPlaceIds and table.find(cfg.LobbyPlaceIds, game.PlaceId) then
-    Notify("You're in the lobby. Join a game, then execute again.", "info", 10)
+    Notify(Translate("You're in the lobby. Join a game, then execute again."), "info", 10)
     getgenv().nobulem_loader_started = nil
     return
 end
 
 local scriptId = LuarmorScriptIds[game.PlaceId] or cfg.LuarmorScriptId
 if type(scriptId) ~= "string" or #scriptId ~= 32 or not scriptId:match("^[0-9a-fA-F]+$") then
-    Notify(ResolvedName .. " isn't set up on Luarmor yet.", "error", 10)
+    Notify(Translate("{0} isn't set up on Luarmor yet.", ResolvedName), "error", 10)
     getgenv().nobulem_loader_started = nil
     return
 end
 
 if cfg.Discontinued then
-    Notify(ResolvedName .. " is discontinued for now. Try again later.", "error", 10)
+    Notify(Translate("{0} is discontinued for now. Try again later.", ResolvedName), "error", 10)
     getgenv().nobulem_loader_started = nil
     return
 end
@@ -811,7 +857,7 @@ local function InviteDiscord()
     
     if isMobile then
         pcall(function() setclipboard("https://discord.gg/mugcSRnpuG") end)
-        Notify("Discord invite copied.", "success", 5)
+        Notify(Translate("Discord invite copied."), "success", 5)
     else
         pcall(function()
             request({
@@ -870,7 +916,7 @@ end)
 if ok then
     getgenv().nobulem_loader_started = nil
 else
-    Notify("The key system failed to open: " .. tostring(err), "error", 15)
+    Notify(Translate("The key system failed to open: {0}", err), "error", 15)
     getgenv().nobulem_loader_started = nil
     getgenv().NobulemLoaderConfig = nil
 end

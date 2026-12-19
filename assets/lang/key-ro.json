@@ -68,5 +68,14 @@
  "Press Unlock to retry.": "Apasă Deblochează pentru a încerca din nou.",
  "PC": "PC",
  "Mobile": "Mobile",
- "Console": "Console"
+ "Console": "Console",
+ "nobulem.wtf doesn't support this game yet.": "nobulem.wtf nu suportă încă acest joc.",
+ "{0} is under maintenance. Try again later.": "{0} este în mentenanță. Încearcă mai târziu.",
+ "You're in the lobby. Join a game, then execute again.": "Ești în lobby. Intră într-un joc, apoi execută din nou.",
+ "{0} isn't set up on Luarmor yet.": "{0} nu este încă configurat pe Luarmor.",
+ "{0} is discontinued for now. Try again later.": "{0} este oprit momentan. Încearcă mai târziu.",
+ "The key system failed to open: {0}": "Sistemul de chei nu s-a deschis: {0}",
+ "Under maintenance": "în mentenanță",
+ "Please don't run older copies until it's back.": "nu folosi copii vechi până revine.",
+ "Close": "închide"
 }

@@ -68,5 +68,14 @@
  "Press Unlock to retry.": "點擊 解鎖 重試。",
  "PC": "PC",
  "Mobile": "行動裝置",
- "Console": "主機"
+ "Console": "主機",
+ "nobulem.wtf doesn't support this game yet.": "nobulem.wtf 尚未支援此遊戲。",
+ "{0} is under maintenance. Try again later.": "{0} 正在維護，請稍後再試。",
+ "You're in the lobby. Join a game, then execute again.": "你在大廳中。請先加入遊戲，再重新執行。",
+ "{0} isn't set up on Luarmor yet.": "{0} 尚未在 Luarmor 上設定。",
+ "{0} is discontinued for now. Try again later.": "{0} 暫時停用，請稍後再試。",
+ "The key system failed to open: {0}": "金鑰系統開啟失敗：{0}",
+ "Under maintenance": "維護中",
+ "Please don't run older copies until it's back.": "恢復之前請勿執行舊版本。",
+ "Close": "關閉"
 }

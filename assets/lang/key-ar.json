@@ -68,5 +68,14 @@
  "Press Unlock to retry.": "اضغط فتح للمحاولة مرة أخرى.",
  "PC": "PC",
  "Mobile": "موبايل",
- "Console": "كونسول"
+ "Console": "كونسول",
+ "nobulem.wtf doesn't support this game yet.": "nobulem.wtf لا يدعم هذه اللعبة بعد.",
+ "{0} is under maintenance. Try again later.": "{0} تحت الصيانة. حاول لاحقًا.",
+ "You're in the lobby. Join a game, then execute again.": "أنت في اللوبي. ادخل لعبة ثم شغّل السكربت مجددًا.",
+ "{0} isn't set up on Luarmor yet.": "{0} غير مُعد على Luarmor بعد.",
+ "{0} is discontinued for now. Try again later.": "{0} متوقف حاليًا. حاول لاحقًا.",
+ "The key system failed to open: {0}": "فشل فتح نظام المفاتيح: {0}",
+ "Under maintenance": "تحت الصيانة",
+ "Please don't run older copies until it's back.": "لا تشغّل النسخ القديمة حتى يعود.",
+ "Close": "إغلاق"
 }

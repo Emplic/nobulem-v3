@@ -68,5 +68,14 @@
  "Press Unlock to retry.": "Druk op Ontgrendelen om te herhalen.",
  "PC": "PC",
  "Mobile": "Mobiel",
- "Console": "Console"
+ "Console": "Console",
+ "nobulem.wtf doesn't support this game yet.": "nobulem.wtf ondersteunt deze game nog niet.",
+ "{0} is under maintenance. Try again later.": "{0} is in onderhoud. Probeer het later opnieuw.",
+ "You're in the lobby. Join a game, then execute again.": "Je zit in de lobby. Join een game en voer het opnieuw uit.",
+ "{0} isn't set up on Luarmor yet.": "{0} is nog niet ingesteld op Luarmor.",
+ "{0} is discontinued for now. Try again later.": "{0} is voorlopig stopgezet. Probeer het later opnieuw.",
+ "The key system failed to open: {0}": "Het sleutelsysteem kon niet openen: {0}",
+ "Under maintenance": "in onderhoud",
+ "Please don't run older copies until it's back.": "gebruik tot die tijd geen oude kopieën.",
+ "Close": "sluiten"
 }

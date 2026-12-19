@@ -68,5 +68,14 @@
  "Press Unlock to retry.": "Tryck Lås upp för att försöka igen.",
  "PC": "PC",
  "Mobile": "Mobil",
- "Console": "Konsol"
+ "Console": "Konsol",
+ "nobulem.wtf doesn't support this game yet.": "nobulem.wtf stöder inte det här spelet än.",
+ "{0} is under maintenance. Try again later.": "{0} är under underhåll. Försök igen senare.",
+ "You're in the lobby. Join a game, then execute again.": "Du är i lobbyn. Gå med i ett spel och kör sedan igen.",
+ "{0} isn't set up on Luarmor yet.": "{0} är inte konfigurerat på Luarmor än.",
+ "{0} is discontinued for now. Try again later.": "{0} är nedlagt tills vidare. Försök igen senare.",
+ "The key system failed to open: {0}": "Nyckelsystemet kunde inte öppnas: {0}",
+ "Under maintenance": "underhåll pågår",
+ "Please don't run older copies until it's back.": "kör inga äldre kopior tills det är tillbaka.",
+ "Close": "stäng"
 }

@@ -68,5 +68,14 @@
  "Press Unlock to retry.": "Tekan Buka untuk cuba lagi.",
  "PC": "PC",
  "Mobile": "Mobile",
- "Console": "Console"
+ "Console": "Console",
+ "nobulem.wtf doesn't support this game yet.": "nobulem.wtf belum menyokong permainan ini.",
+ "{0} is under maintenance. Try again later.": "{0} sedang diselenggara. Cuba lagi nanti.",
+ "You're in the lobby. Join a game, then execute again.": "Kau di lobi. Masuk permainan, kemudian jalankan lagi.",
+ "{0} isn't set up on Luarmor yet.": "{0} belum disediakan di Luarmor.",
+ "{0} is discontinued for now. Try again later.": "{0} dihentikan buat masa ini. Cuba lagi nanti.",
+ "The key system failed to open: {0}": "Sistem kunci gagal dibuka: {0}",
+ "Under maintenance": "penyelenggaraan",
+ "Please don't run older copies until it's back.": "jangan guna salinan lama sehingga ia kembali.",
+ "Close": "tutup"
 }

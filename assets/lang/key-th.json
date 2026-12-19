@@ -68,5 +68,14 @@
  "Press Unlock to retry.": "กดปลดล็อกเพื่อลองใหม่",
  "PC": "PC",
  "Mobile": "Mobile",
- "Console": "Console"
+ "Console": "Console",
+ "nobulem.wtf doesn't support this game yet.": "nobulem.wtf ยังไม่รองรับเกมนี้",
+ "{0} is under maintenance. Try again later.": "{0} กำลังปิดปรับปรุง ลองใหม่ภายหลัง",
+ "You're in the lobby. Join a game, then execute again.": "คุณอยู่ในล็อบบี้ เข้าเกมแล้วรันอีกครั้ง",
+ "{0} isn't set up on Luarmor yet.": "{0} ยังไม่ได้ตั้งค่าบน Luarmor",
+ "{0} is discontinued for now. Try again later.": "{0} หยุดให้บริการชั่วคราว ลองใหม่ภายหลัง",
+ "The key system failed to open: {0}": "เปิดระบบคีย์ไม่สำเร็จ: {0}",
+ "Under maintenance": "ปิดปรับปรุง",
+ "Please don't run older copies until it's back.": "อย่าใช้เวอร์ชันเก่าจนกว่าจะกลับมา",
+ "Close": "ปิด"
 }

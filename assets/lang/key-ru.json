@@ -68,5 +68,14 @@
  "Press Unlock to retry.": "Нажмите «Открыть», чтобы повторить.",
  "PC": "ПК",
  "Mobile": "Мобильный",
- "Console": "Консоль"
+ "Console": "Консоль",
+ "nobulem.wtf doesn't support this game yet.": "nobulem.wtf пока не поддерживает эту игру.",
+ "{0} is under maintenance. Try again later.": "{0} на техобслуживании. Попробуйте позже.",
+ "You're in the lobby. Join a game, then execute again.": "Вы в лобби. Зайдите в игру и запустите снова.",
+ "{0} isn't set up on Luarmor yet.": "{0} ещё не настроен в Luarmor.",
+ "{0} is discontinued for now. Try again later.": "{0} пока не поддерживается. Попробуйте позже.",
+ "The key system failed to open: {0}": "Не удалось открыть систему ключей: {0}",
+ "Under maintenance": "техработы",
+ "Please don't run older copies until it's back.": "не запускайте старые копии до возвращения.",
+ "Close": "закрыть"
 }
