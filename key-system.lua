@@ -60,7 +60,8 @@ local config = {
     DiscordInvite = "https://discord.gg/mugcSRnpuG",
     BuyUrl = "https://nobulem.com/pricing/",
     ExecutorsUrl = "https://nobulem.com/executors",
-    UnsupportedExecutors = { "solara", "velocity", "xeno", "yub" },
+    UnsupportedExecutors = { "solara", "velocity", "xeno", "yub", "jjsploit", "wrd", "wearedevs" },
+    MalwareExecutors = { "jjsploit", "wrd", "wearedevs" },
     LifetimePrice = "$19.99",
     MonthlyPrice = "$6.99",
     MinutesPerCheckpoint = 3,
@@ -501,6 +502,15 @@ local UnsupportedName = (function()
         if lower:find(bad, 1, true) then return name end
     end
     return nil
+end)()
+
+local UnsupportedMalware = (function()
+    if not UnsupportedName then return false end
+    local lower = UnsupportedName:lower()
+    for _, bad in config.MalwareExecutors do
+        if lower:find(bad, 1, true) then return true end
+    end
+    return false
 end)()
 
 local function GetDeviceType()
@@ -1689,8 +1699,11 @@ function OpenWindow(opts)
             LayoutOrder = warn.Order(),
         }, warn.Card)
         local warnText = Paragraph(warnRow, 0,
-            L("{0} isn't supported, so the script may break or not load at all. Get a supported executor at {1}.",
-                ("<font color=\"%s\">%s</font>"):format(Hex(Theme.Text), UnsupportedName), ("<font color=\"%s\">nobulem.com/executors</font>"):format(Hex(Theme.Warning))))
+            UnsupportedMalware
+                and L("{0} is not supported and is malware. Change your executor now. Get a safe, supported executor at {1}.",
+                    ("<font color=\"%s\">%s</font>"):format(Hex(Theme.Text), UnsupportedName), ("<font color=\"%s\">nobulem.com/executors</font>"):format(Hex(Theme.Warning)))
+                or L("{0} isn't supported, so the script may break or not load at all. Get a supported executor at {1}.",
+                    ("<font color=\"%s\">%s</font>"):format(Hex(Theme.Text), UnsupportedName), ("<font color=\"%s\">nobulem.com/executors</font>"):format(Hex(Theme.Warning))))
         warnText.Size = Dim2(1, -150, 0, 0)
         local copyLink = Button(warnRow, {
             Text = L("Copy link"),
@@ -2166,7 +2179,11 @@ end
 local Silent = IsSilent()
 
 if UnsupportedName and not Silent then
-    Notify(L("{0} isn't supported. Get a supported executor at {1}", UnsupportedName, "nobulem.com/executors"), "warning", 12)
+    if UnsupportedMalware then
+        Notify(L("{0} is not supported and is malware. Change your executor now: {1}", UnsupportedName, "nobulem.com/executors"), "warning", 20)
+    else
+        Notify(L("{0} isn't supported. Get a supported executor at {1}", UnsupportedName, "nobulem.com/executors"), "warning", 12)
+    end
 end
 
 local providedKey = ProvidedKey()
