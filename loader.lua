@@ -634,6 +634,19 @@ local Games = {
         GetKeyUrl       = LuarmorAdUrls.RobRush or LuarmorAdUrls.Default or "",
     },
     {
+        PlaceIds        = { 79696372128307, 102410986889999, 87822890065772 },
+        UniverseId      = 10778606050,
+        GameName        = "Rob Raid",
+        PlaceNames      = {
+            [79696372128307]  = "Rob Raid (Bay Shores)",
+            [102410986889999] = "Rob Raid (Dustys)",
+            [87822890065772]  = "Rob Raid (JAIL)",
+        },
+        SaveFile        = "nobulem_key.txt",
+        LuarmorScriptId = RobRushDandysWorldScriptId,
+        GetKeyUrl       = LuarmorAdUrls.RobRush or LuarmorAdUrls.Default or "",
+    },
+    {
         PlaceIds        = {
             16732694052, 17800150007, 70451556031302, 72907489978215, 85537329004957,
             99519129453387, 105044186406168, 106011698424775, 112780263016678, 131716211654599,
