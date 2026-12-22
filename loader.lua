@@ -377,7 +377,7 @@ local LuarmorScriptIds = {
     AOTR = "a63c0c5667d3bff2e6b5416d51e03769",
     ABizarreRun = "1beffe3e89f9490b79c1f8d37520d1ee",
     ThrowFoodABizarreRun = "5166b69f34db48b2df9b9a6c2e36da8b",
-    UrbanReloadBeyondNen = "a95faedf4db50a30ced44fd85e6c6ef1",
+    UrbanReloadPhantomForces = "d04464072cea6785328c3a54b72998ee",
     Nights99 = "5f6e43e55f49da0e5488283804c5e97b",
     BloxNG = "fd3ae3fc30a4b504a9e4fd003e680638",
     VoxSeas = "c6babdd7e383c3a8c682860d0949f378",
@@ -409,7 +409,7 @@ local AnimeAdventuresShinobiOriginsScriptId = LuarmorScriptIds.AnimeAdventuresSh
 local BloxFruitsWantedScriptId = LuarmorScriptIds.BloxFruitsWanted or ""
 local HypershotRivalsScriptId = LuarmorScriptIds.HypershotRivals or ""
 local ThrowFoodABizarreRunScriptId = LuarmorScriptIds.ThrowFoodABizarreRun or ""
-local UrbanReloadBeyondNenScriptId = LuarmorScriptIds.UrbanReloadBeyondNen or ""
+local UrbanReloadPhantomForcesScriptId = LuarmorScriptIds.UrbanReloadPhantomForces or ""
 local RestaurantTycoon3BarberEmpireScriptId = LuarmorScriptIds.RestaurantTycoon3BarberEmpire or ""
 local MM2AdoptMeScriptId = LuarmorScriptIds.MM2AdoptMe or ""
 local RenpoSnipeForAnimalsScriptId = LuarmorScriptIds.RenpoSnipeForAnimals or ""
@@ -499,21 +499,16 @@ local Games = {
         UniverseId      = 10769552054,
         GameName        = "Urban Reload",
         SaveFile        = "nobulem_key.txt",
-        LuarmorScriptId = UrbanReloadBeyondNenScriptId ~= "" and UrbanReloadBeyondNenScriptId or LuarmorScriptIds.UrbanReload or "",
-        GetKeyUrl       = LuarmorAdUrls.UrbanReloadBeyondNen or LuarmorAdUrls.UrbanReload or LuarmorAdUrls.Default or "",
+        LuarmorScriptId = UrbanReloadPhantomForcesScriptId ~= "" and UrbanReloadPhantomForcesScriptId or LuarmorScriptIds.UrbanReload or "",
+        GetKeyUrl       = LuarmorAdUrls.UrbanReloadPhantomForces or LuarmorAdUrls.UrbanReload or LuarmorAdUrls.Default or "",
     },
     {
-        PlaceIds        = {
-            6016716328, 7005753990, 9451104557, 9484492325, 10958232317, 13864209831, 15130508163, 17003530886,
-            74767246064721, 77244271732649, 78073853031462, 86991121097984, 91386853670890, 92047435191451,
-            92742253895919, 96127042759796, 99388499587789, 102319792688611, 103998171025949, 105638469971133,
-            113623351751174, 123343333878430, 125055808970188, 125380695993213, 128763370767026, 133204612069550,
-        },
-        UniverseId      = 2174306620,
-        GameName        = "Beyond Nen",
+        PlaceIds        = { 292439477 },
+        UniverseId      = 113491250,
+        GameName        = "Phantom Forces",
         SaveFile        = "nobulem_key.txt",
-        LuarmorScriptId = UrbanReloadBeyondNenScriptId,
-        GetKeyUrl       = LuarmorAdUrls.UrbanReloadBeyondNen or LuarmorAdUrls.BeyondNen or LuarmorAdUrls.Default or "",
+        LuarmorScriptId = UrbanReloadPhantomForcesScriptId,
+        GetKeyUrl       = LuarmorAdUrls.UrbanReloadPhantomForces or LuarmorAdUrls.PhantomForces or LuarmorAdUrls.Default or "",
     },
     {
         PlaceIds        = { 8304191830, 8349889591, 10098525303, 14229762361, 14229839966, 14918509670 },
