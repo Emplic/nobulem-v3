@@ -375,6 +375,7 @@ local LuarmorScriptIds = {
     AnimeAdventuresShinobiOrigins = "0b56692bb50ccec6b0163d71bfb7dcb2",
     HypershotRivals = "8b838f74ee38005fcef5ecec8aea09e8",
     AOTR = "a63c0c5667d3bff2e6b5416d51e03769",
+    AOTRCalamity = "da01dec9cac401326760fe98ae018f7c",
     ABizarreRun = "1beffe3e89f9490b79c1f8d37520d1ee",
     ThrowFoodABizarreRun = "5166b69f34db48b2df9b9a6c2e36da8b",
     UrbanReloadPhantomForces = "d04464072cea6785328c3a54b72998ee",
@@ -418,6 +419,7 @@ local BloxNGNativeSouthernerScriptId = LuarmorScriptIds.BloxNGNativeSoutherner o
 local RobRushDandysWorldScriptId = LuarmorScriptIds.RobRushDandysWorld or ""
 local LinkStartVoxSeasScriptId = LuarmorScriptIds.LinkStartVoxSeas or ""
 local MurderersVsSheriffsRagdollSoccerScriptId = LuarmorScriptIds.MurderersVsSheriffsRagdollSoccer or ""
+local AOTRCalamityScriptId = LuarmorScriptIds.AOTRCalamity or LuarmorScriptIds.AOTR or ""
 local FearlessContract99NightsScriptId = LuarmorScriptIds.FearlessContract99Nights or ""
 
 local Games = {
@@ -466,8 +468,17 @@ local Games = {
         UniverseId      = 4658598196,
         GameName        = "Attack on Titan Revolution",
         SaveFile        = "nobulem_key.txt",
-        LuarmorScriptId = LuarmorScriptIds.AOTR or "",
+        LuarmorScriptId = AOTRCalamityScriptId,
         GetKeyUrl       = LuarmorAdUrls.AOTR or LuarmorAdUrls.Default or "",
+    },
+    {
+        PlaceIds        = { 92364864530407, 113191753203169 },
+        SubplaceRoots   = { 92364864530407 },
+        UniverseId      = 10771959469,
+        GameName        = "Calamity",
+        SaveFile        = "nobulem_key.txt",
+        LuarmorScriptId = AOTRCalamityScriptId,
+        GetKeyUrl       = LuarmorAdUrls.Calamity or LuarmorAdUrls.Default or "",
     },
     {
         PlaceIds        = { 4639625707, 6856061811, 17267897726, 18161998932, 116355587227251 },
