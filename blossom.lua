@@ -1605,6 +1605,9 @@ function Section:Toggle(options)
 	end
 	local function syncHotkey()
 		if toggle.Keybind then win:SetHotkeyActive(toggle.Keybind, toggle.Value) end
+		if toggle.LinkedBinds then
+			for bind in toggle.LinkedBinds do win:SetHotkeyActive(bind, toggle.Value) end
+		end
 	end
 
 	function toggle:Set(value, silent)
@@ -1762,9 +1765,51 @@ function Section:DependencyBox(options)
 end
 
 function Section:Keybind(options)
+	local win, callback = self.Window, options.Callback
 	local item = self:_item(Metrics.Row, "Keybind", options.Name)
 	item.Label = label(item.Frame, { Text = options.Name, Truncate = Enum.TextTruncate.AtEnd })
-	local object = attachKeybind(self, item, { Key = options.Default, Mode = options.Mode, Name = options.Name, OnPress = options.Callback })
+	local object, feature, flagged
+
+	local function sync()
+		if feature then
+			win:SetHotkeyActive(object, feature.Value == true)
+		elseif flagged then
+			win:SetHotkeyActive(object, object.ToggledOn == true)
+		end
+	end
+
+	local function press()
+		local before, armed = {}, object.ToggledOn
+		for owner, element in win.FlagOwners do
+			if owner.Kind == "Toggle" then before[element] = element.Value end
+		end
+		callback()
+		local changed, count = nil, 0
+		for element, value in before do
+			if element.Value ~= value then changed, count = element, count + 1 end
+		end
+		if not feature and count == 1 and changed.Value then
+			feature = changed
+			feature.LinkedBinds = feature.LinkedBinds or {}
+			feature.LinkedBinds[object] = true
+		end
+		if armed ~= nil and object.ToggledOn ~= armed then flagged = true end
+		if object.Mode == "Hold" then
+			if feature then feature:Set(true) end
+			if flagged then object.ToggledOn = true end
+		end
+		sync()
+	end
+
+	local function release()
+		if object.Mode ~= "Hold" then return end
+		if feature then feature:Set(false) end
+		if flagged then object.ToggledOn = false end
+		sync()
+	end
+
+	object = attachKeybind(self, item, { Key = options.Default, Mode = options.Mode, Name = options.Name, OnPress = callback and press, OnRelease = callback and release })
+	object.OnKeyChanged = sync
 	object.Item = item
 	register(self, object, options, item)
 	return object
