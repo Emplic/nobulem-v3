@@ -3525,7 +3525,7 @@ function Window:_configPath(name)
 end
 
 local MenuKeyFlag = "BlossomMenuKey"
-local OverlayFlags = { Watermark = "BlossomWatermark", Hotkeys = "BlossomHotkeyList" }
+local OverlayFlags = { Watermark = "BlossomWatermark", Hotkeys = "BlossomHotkeyList", Spotify = "BlossomSpotify" }
 
 local function withoutPersonalFlags(json)
 	local ok, data = pcall(HttpService.JSONDecode, HttpService, json)
@@ -3940,21 +3940,42 @@ function Window:CloudAvailable()
 	return self:_cloudUrl() ~= nil and cloudKey() ~= nil and cloudSender() ~= nil
 end
 
+local SpotifyDevice
+local function spotifyDevice()
+	if SpotifyDevice then return SpotifyDevice end
+	if not hasFileApi() then return nil end
+	local folder, path = "nobulem", "nobulem/spotify_device.txt"
+	local function read()
+		local ok, text = pcall(function() return isfile(path) and readfile(path) or nil end)
+		return ok and type(text) == "string" and string.match(text, "^%s*(%w+)%s*$") or nil
+	end
+	local id = read()
+	if not id or #id ~= 32 then
+		id = string.lower((string.gsub(HttpService:GenerateGUID(false), "%-", "")))
+		pcall(function()
+			ensureFolder(folder)
+			writefile(path, id)
+		end)
+		if read() ~= id then return nil end
+	end
+	SpotifyDevice = id
+	return id
+end
+
 function Window:_cloud(method, path, body)
 	local base, key, send = self:_cloudUrl(), cloudKey(), cloudSender()
 	if not base then return false, "Cloud configs aren't set up." end
 	if not key then return false, "Cloud configs need a key." end
 	if not send then return false, "Your executor can't send web requests." end
-	local ok, response = pcall(send, {
-		Url = base .. path, Method = method, Body = body,
-		Headers = { ["Content-Type"] = "application/json", ["X-Nobulem-Key"] = key },
-	})
+	local headers = { ["Content-Type"] = "application/json", ["X-Nobulem-Key"] = key }
+	if string.sub(path, 1, 8) == "/spotify" then headers["X-Nobulem-Device"] = spotifyDevice() end
+	local ok, response = pcall(send, { Url = base .. path, Method = method, Body = body, Headers = headers })
 	if not ok or typeof(response) ~= "table" then return false, "Couldn't reach the config server." end
 	local decoded
 	pcall(function() decoded = HttpService:JSONDecode(response.Body) end)
 	local status = tonumber(response.StatusCode) or 0
 	if status < 200 or status >= 300 or typeof(decoded) ~= "table" or decoded.ok ~= true then
-		return false, typeof(decoded) == "table" and typeof(decoded.error) == "string" and decoded.error or ("The config server answered with " .. status .. ".")
+		return false, typeof(decoded) == "table" and typeof(decoded.error) == "string" and decoded.error or ("The config server answered with " .. status .. "."), status
 	end
 	return true, decoded
 end
@@ -4353,18 +4374,21 @@ end
 
 function Window:_overlayWanted(overlay)
 	if not self.OverlayOn[overlay] then return false end
+	if overlay == "Spotify" and not self:CloudAvailable() then return false end
 	return not (overlay == "Hotkeys" and self.HotkeysPending and not self.OverlayChosen.Hotkeys and #self.HotkeyOrder == 0)
 end
 
 function Window:_applyOverlays()
 	if self.Quiet or not self.OverlaysReady then return end
 	for overlay in OverlayFlags do self[overlay].Visible = self:_overlayWanted(overlay) end
+	if self:_overlayWanted("Spotify") then self:_startSpotify() end
 end
 
 function Window:_fadeInOverlays()
 	for overlay in OverlayFlags do
 		if self:_overlayWanted(overlay) then newFader(self[overlay]):Show() end
 	end
+	if self:_overlayWanted("Spotify") then self:_startSpotify() end
 end
 
 function Window:_setOverlay(overlay, value)
@@ -4625,6 +4649,8 @@ function Window:BuildSettings(tab)
 	menu:Dropdown({ Raw = true, Name = "Font", Options = FontOrder, Default = "Builder Sans", NoSave = true, Callback = function(value) self:SetFont(value) end })
 	menu:Dropdown({ Name = "Text Weight", Options = WeightOrder, Default = BodyWeight.Name, NoSave = true, Callback = function(value) self:SetTextWeight(value) end })
 
+	if self:CloudAvailable() then self:_spotifySettings(tab) end
+
 	local closeAfter = readAutoClose(self)
 	if closeAfter > 0 and not self.Quiet then
 		task.delay(closeAfter, function()
@@ -4726,6 +4752,7 @@ function Window:_placeOverlays()
 		self.Watermark.Position = Offset(floor((size.X - self.Watermark.Size.X.Offset) / 2), size.Y - 44)
 	end
 	if self.Hotkeys and not self.Moved[self.Hotkeys] then self.Hotkeys.Position = Offset(14, floor((size.Y - 300) / 2)) end
+	if self.Spotify and not self.Moved[self.Spotify] then self.Spotify.Position = Offset(size.X - self.Spotify.Size.X.Offset - 16, size.Y - self.Spotify.Size.Y.Offset - 16) end
 end
 
 function Window:Destroy()
@@ -4778,6 +4805,386 @@ local function christmasLogo(onReady)
 		for _, callback in waiting do task.spawn(callback, ChristmasLogoAsset) end
 	end)
 	return nil
+end
+
+do
+	local ApiUrl = "https://api.spotify.com/v1/me/player"
+	local ArtFolder = "nobulem_assets"
+	local IconData = {
+		previous = "iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAQAAADZc7J/AAABxElEQVR42tWVP2gUQRSHv7czSSysLVKkTmUCp2ehJE3EykIwCOlEsLMUTm1S2AmiIZAubVKksBC5wsIUgiBprVKlEAsbwcZkZ34Wu7f3Z28nF4JIZovdnfnte9+82feeifONjP9twA88OwBCUm84Ihl5NaH+kibgjU1bMMR9dnkMWINvT8To0KWDw0qdEHJCbRXjXvk+fBUzi9ovVc+FvFBJYMBVxG8irRqD4Ql4XvCFJXKOCaxAsZ1+EE8wPBknI+iOQM4NNmgDAU+O46gXkWzAz/C97/sSL/lMmxyVJ0U/mD4R88L3Mm9ZQMQhrZ32IxmOwGVe84kFcqxJ6RvOOydwhzfMI5TiHG/3mCts0WU+5buJIAOu845Z4ikxaiAwYJ1Z/pBNkmr/IJ0FrPODGUI9dSYxEIGvtNjBDabt2bYwzXfWWOUIT0xzjDcQMRx7tNgmS3M0BVEEHD95xF0OUxypUwgYjvdcY7PGoboBjS5VHL94wm2+4VHFkdUNTBHJCUyN5fhIm1dllkQCc1VKVwXrZlmsHiRK2i0djJa0nsCEHuqDnspktc8LhRea1jN11ZHr6exMrc3Vu8aggXM2lgvbXP8CoU3gaWoHi7gAAAAASUVORK5CYII=",
+		play = "iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAQAAADZc7J/AAABQUlEQVR42r2VMU7EMBRE5yeRYBFIiDtwADpES02xNQ1XoAZxAHrugKBHXAJR0G8BBSBEA9Vq4zyKZJOwmzhOFmFXseKnGfuPv6HVRrTifiUNa7FMyIUBbMmCiVJb1l+BCR1qX4+6k5TIqeuQqM8YcUo+btkt1zyz/mGIEe9kTEmBL84YIWKicMAWb0AGpAA8cYQQCRYGWOMZcABkzAC48ZlZBKzzUgIAHM5vpgtAl5kQgNdMGGDZTNQfUDczrhD9AJWZi7mRvgCAGY5vdvIdQ+JsQpGsPc7+6Dglkq70qVhOgw5xwgkiyuuhzzWmwJRLtot/BxTSPXtFNQ4o5QnHQ0r5t/CoO0xNcZ4LD4rzJq8FwCu8HbDBB6540jzCmwG5yPPCvVd4NRf7ggmNdaAHXYc96+2NxWQhjcX489b23935B+9Zjswuf6YBAAAAAElFTkSuQmCC",
+		pause = "iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAQAAADZc7J/AAABO0lEQVR42u2VO07DUBBFzzhGFFFIGgpgS/QsgIYlsCNaGkpWgkSFIoFT8EmQIIkPjeP4OR8hBYkmbwqP7szcNxo/3QnZ7WQ71pOvIFF9/R2er3RU1p51chANvEx4TW+RA3qIvLao+2QEE76IpAuXlonnPjiycOStA6OyrjcWFhY+elFlVrYsD8NDn1yeazE3F68a6KtHYizqsqSZLl1KSmTKnNM6csacKVJScsigMdLWEKUkQ4Kgw6zGZ3SQqKZUbnsHsdaPDRl/8ZD2BHuCPcF6Atf6bshY0YMgKimVeSOWM18oGJFemifln3wTBJATFHXkhQ5ZFZnx3uouEdULh46dOPHe41pU+945duLYZy9TUV2V9R59RIat6ZyQEXzwlsp6uGmx0EiMRtNbF8tikECaVuO2/0L8+3b+AQV4x+XoWgk9AAAAAElFTkSuQmCC",
+		next = "iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAQAAADZc7J/AAABwElEQVR42tWVvU8UQRjGf+/M8FFYW1hQW6nJwVlItCGhNtGQ2NkYO0NBckBDQWdiZWJHq4UlIVdQQEFCQoydFRWF8Q+wEXbmsdjdu+V29zg0xPhusTPZZ97n2fdrTPydOf61g3BpnXBExv+VByCWW1OTqnQlsZU0rtganh59ehiJgLUcg1d84hkaIIRQENpQbod6IIS8GHm80NMC1S0RuYIELBE5J+Mxx2wSiDUdBnRI/ETcK/aFAwec4XEEIjNsc8RDMlSEbGgXOALGRT2NaRBlkdHliG1mazps5F1xYJVVntBNjnnSqGOCQnIYGfc54B23iPiWvIytxEBCrHLCMnEQ8GuVcq7jLn0+cJvzP+uFQCLxmq8sNOHdRA3n+MUdti6F+ia6sc0SYoYfbEG9U69WkOHwfKTDSaXcJnSQSATOeM4LvjN93SxkOBw7dPiMx5qnRGjlhsApq+wCfjiB2hWoxv2eeXbxWPvxqgI34DYC33jDfgO3RumGA2WOSCLDAW/pst/IPUUkIzFVcTky0r5occxIWylQj0pE/slk8uqpr3VNCwVZ7XiJW9OeXooS0TTW/big1Qa1buBi+c8u19/2492MxSW9HgAAAABJRU5ErkJggg==",
+	}
+	local IconFallback = { previous = "skip-back", play = "play", pause = "pause", next = "skip-forward" }
+	local IconGlyphs = { previous = "<<", play = ">", pause = "||", next = ">>" }
+	local IconAssets = {}
+
+	local function decodeBase64(text)
+		local alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+		local out, buffer, bits = {}, 0, 0
+		for index = 1, #text do
+			local value = string.find(alphabet, string.sub(text, index, index), 1, true)
+			if value then
+				buffer, bits = buffer * 64 + value - 1, bits + 6
+				if bits >= 8 then
+					bits -= 8
+					table.insert(out, string.char(buffer // 2 ^ bits))
+					buffer %= 2 ^ bits
+				end
+			end
+		end
+		return table.concat(out)
+	end
+
+	local function playerIcon(name)
+		if IconAssets[name] == nil then
+			IconAssets[name] = false
+			if hasFileApi() then
+				local path = ArtFolder .. "/player_" .. name .. "_1.png"
+				pcall(function()
+					if not isfile(path) then
+						ensureFolder(ArtFolder)
+						writefile(path, decodeBase64(IconData[name]))
+					end
+					IconAssets[name] = customAsset(path) or false
+				end)
+			end
+		end
+		return IconAssets[name] or nil
+	end
+
+	local function clockText(milliseconds)
+		local seconds = floor(math.max(milliseconds, 0) / 1000)
+		if seconds >= 3600 then return string.format("%d:%02d:%02d", seconds // 3600, seconds % 3600 // 60, seconds % 60) end
+		return string.format("%d:%02d", seconds // 60, seconds % 60)
+	end
+
+	local function header(response, wanted)
+		if typeof(response.Headers) ~= "table" then return nil end
+		for name, value in response.Headers do
+			if string.lower(tostring(name)) == wanted then return value end
+		end
+		return nil
+	end
+
+	local function setRaw(inst, text, raw)
+		local entry = Cased[inst]
+		if entry.Raw == raw and entry.Text == text then return end
+		entry.Raw = raw
+		setText(inst, text)
+	end
+
+	function Window:_buildSpotify()
+		local width, artSize = 290, 54
+		local textX = Metrics.Pad * 2 + artSize
+		local frame = new("Frame", { Bg = "Background", Size = Offset(width, 97), Radius = Metrics.FloatRadius, Border = "Outline", Active = true, Visible = false }, self.Screen)
+		local art = new("Frame", { Bg = "Element", Position = Offset(Metrics.Pad, Metrics.Pad), Size = Offset(artSize, artSize), Radius = Metrics.Radius, Border = "Outline" }, frame)
+		local note = makeIcon(art, pickIcon("music"), 20, "InactiveText", "Element", { Position = Offset((artSize - 20) / 2, (artSize - 20) / 2) })
+		local cover = new("ImageLabel", { Size = Dim2(1, 0, 1, 0), ScaleType = Enum.ScaleType.Crop, Radius = Metrics.Radius, Visible = false }, art)
+		local title = label(frame, { Text = "Spotify", TextSize = 13, Weight = Enum.FontWeight.SemiBold, X = textX, Y = 8, Right = Metrics.Pad, Truncate = Enum.TextTruncate.AtEnd })
+		local artist = label(frame, { Text = "Not connected", Fg = "InactiveText", X = textX, Y = 24, Right = Metrics.Pad, Truncate = Enum.TextTruncate.AtEnd })
+		local times = label(frame, { Raw = true, Fg = "InactiveText", TextSize = 11, X = textX + 84, Y = 47, RowH = 18, Right = Metrics.Pad })
+		times.TextXAlignment = Enum.TextXAlignment.Right
+
+		local function button(x, size, names, solid, callback)
+			local target = new("TextButton", { Position = Offset(x, 56 - size / 2), Size = Offset(size, size), Radius = FULL, BackgroundTransparency = solid and 0 or 1 }, frame)
+			local hovered, icons, painted = false, {}, {}
+			local function tint()
+				if solid then return Current.Background end
+				return hovered and Current.Text or Current.InactiveText
+			end
+			if solid then
+				bind(target, "BackgroundColor3", function() return hovered and Current.Accent or Current.Text end)
+				table.insert(painted, target)
+			end
+			for _, name in names do
+				local iconSize = solid and 12 or 16
+				local asset = playerIcon(name) or lucideData(IconFallback[name]) and "lucide:" .. IconFallback[name]
+				if asset then
+					local icon = makeIcon(target, asset, iconSize, tint, "Background", { Position = Offset((size - iconSize) / 2, (size - iconSize) / 2) })
+					icons[name] = icon.Root
+					table.insert(painted, icon.Parts[1])
+				else
+					icons[name] = label(target, { Raw = true, Text = IconGlyphs[name], Fg = tint, TextSize = 11, RowH = size })
+					icons[name].TextXAlignment = Enum.TextXAlignment.Center
+					table.insert(painted, icons[name])
+				end
+			end
+			local function hover(value)
+				hovered = value
+				for _, inst in painted do refresh(inst) end
+			end
+			hoverable(target, function() hover(true) end, function() hover(false) end)
+			target.MouseButton1Click:Connect(function() fire(callback) end)
+			return icons
+		end
+		button(textX - 4, 24, { "previous" }, false, function() self:_spotifyControl("POST", "/previous") end)
+		local toggleIcons = button(textX + 24, 26, { "play", "pause" }, true, function()
+			self:_spotifyControl("PUT", self.SpotifyState.Playing and "/pause" or "/play")
+		end)
+		button(textX + 54, 24, { "next" }, false, function() self:_spotifyControl("POST", "/next") end)
+		toggleIcons.pause.Visible = false
+
+		local track, fill, hit = makeTrack(frame)
+		track.Position = Offset(Metrics.Pad + 1, 97 - Metrics.Pad - Metrics.TrackH + 1)
+		track.Size = Offset(width - Metrics.Pad * 2 - 2, Metrics.TrackH - 2)
+		hit.Position, hit.Size = Offset(Metrics.Pad - 4, 97 - Metrics.Pad - Metrics.TrackH - 4), Offset(width - Metrics.Pad * 2 + 8, Metrics.TrackH + 8)
+		hit.InputBegan:Connect(function(input)
+			local state = self.SpotifyState
+			if not isClick(input) or not state.Track or state.Duration <= 0 then return end
+			local target = floor(state.Duration * clamp01((mousePos().X - track.AbsolutePosition.X) / math.max(track.AbsoluteSize.X, 1)))
+			state.Progress, state.At = target, os.clock()
+			self:_spotifyControl("PUT", "/seek?position_ms=" .. target)
+		end)
+
+		self.Spotify = frame
+		self.SpotifyState = { Playing = false, Progress = 0, Duration = 0, At = 0, NextPoll = 0, Linked = 0 }
+		self.SpotifyParts = { Title = title, Artist = artist, Times = times, Cover = cover, Note = note.Root, Fill = fill, Play = toggleIcons.play, Pause = toggleIcons.pause }
+		self:_makeDraggable(frame, frame)
+	end
+
+	function Window:_spotifyIdle(text)
+		local state, parts = self.SpotifyState, self.SpotifyParts
+		state.Track, state.Playing, state.Progress, state.Duration, state.ArtUrl = nil, false, 0, 0, nil
+		setRaw(parts.Title, "Spotify", nil)
+		setRaw(parts.Artist, text, nil)
+		parts.Cover.Visible, parts.Note.Visible = false, true
+		self:_spotifyProgress()
+	end
+
+	function Window:_spotifyProgress()
+		local state, parts = self.SpotifyState, self.SpotifyParts
+		local progress = state.Progress
+		if state.Playing then progress += (os.clock() - state.At) * 1000 end
+		progress = math.clamp(progress, 0, state.Duration)
+		setRaw(parts.Times, state.Track and clockText(progress) .. " / " .. clockText(state.Duration) or "", true)
+		animate(parts.Fill, "Size", Dim2(state.Duration > 0 and progress / state.Duration or 0, 0, 1, 0), "Follow")
+		parts.Play.Visible, parts.Pause.Visible = not state.Playing, state.Playing
+		return progress
+	end
+
+	function Window:_spotifyArt(url)
+		local state, parts = self.SpotifyState, self.SpotifyParts
+		if state.ArtUrl == url then return end
+		state.ArtUrl = url
+		parts.Cover.Visible, parts.Note.Visible = false, true
+		local id = url and string.match(url, "^https://[%w%-%.]+/.-(%w+)$")
+		if not id or not hasFileApi() then return end
+		task.spawn(function()
+			local ok, body = pcall(function() return game:HttpGet(url) end)
+			if not ok or type(body) ~= "string" or #body < 100 or state.ArtUrl ~= url then return end
+			local path = ArtFolder .. "/spotify_" .. id .. ".jpg"
+			ensureFolder(ArtFolder)
+			if not pcall(writefile, path, body) then return end
+			local asset = customAsset(path)
+			if state.ArtFile and state.ArtFile ~= path and typeof(delfile) == "function" then pcall(delfile, state.ArtFile) end
+			state.ArtFile = path
+			if not asset or state.ArtUrl ~= url then return end
+			parts.Cover.Image = asset
+			parts.Cover.Visible, parts.Note.Visible = true, false
+		end)
+	end
+
+	function Window:_spotifyToken(force)
+		local state = self.SpotifyState
+		if state.Token and not force and os.clock() < state.TokenUntil then return state.Token end
+		local ok, data, status = self:_cloud("GET", "/spotify/token" .. (force and "?force=1" or ""))
+		if ok and typeof(data.token) == "string" then
+			state.Token, state.TokenUntil, state.Linked = data.token, os.clock() + math.max((tonumber(data.expires) or 60) - 45, 10), tonumber(data.linked) or 0
+			self:_spotifyStatus("Connected")
+			return state.Token
+		end
+		state.Token = nil
+		if status == 404 then
+			state.Linked = 0
+			self:_spotifyStatus("Not Connected")
+			return nil, "Not connected"
+		end
+		return nil, "Can't reach Spotify"
+	end
+
+	function Window:_spotifyStatus(text)
+		if self.SpotifyLabel then self.SpotifyLabel:Set("Status: " .. text) end
+	end
+
+	function Window:_spotifyRequest(method, path)
+		local send = cloudSender()
+		for attempt = 1, 2 do
+			local token, problem = self:_spotifyToken(attempt == 2)
+			if not token then return nil, problem end
+			local ok, response = pcall(send, {
+				Url = ApiUrl .. path, Method = method, Body = method ~= "GET" and "{}" or nil,
+				Headers = { Authorization = "Bearer " .. token, ["Content-Type"] = "application/json" },
+			})
+			if not ok or typeof(response) ~= "table" then return nil, "Can't reach Spotify" end
+			local status = tonumber(response.StatusCode) or 0
+			if status ~= 401 then
+				local data
+				pcall(function() data = HttpService:JSONDecode(response.Body) end)
+				return status, typeof(data) == "table" and data or nil, response
+			end
+		end
+		return nil, "Connect Spotify again"
+	end
+
+	function Window:_spotifyPoll()
+		local state, parts = self.SpotifyState, self.SpotifyParts
+		local revision, session = state.Revision or 0, state.Session or 0
+		local status, data, response = self:_spotifyRequest("GET", "?additional_types=track,episode")
+		if (state.Session or 0) ~= session then return 0 end
+		if not status then
+			self:_spotifyIdle(data)
+			return data == "Not connected" and 60 or 15
+		end
+		if status == 429 then return math.clamp(tonumber(header(response, "retry-after")) or 30, 5, 3600) end
+		if status == 403 then
+			self:_spotifyIdle("Needs Spotify Premium")
+			return 60
+		end
+		if status ~= 200 and status ~= 204 then return 15 end
+		if (state.Revision or 0) ~= revision then return 0.5 end
+		local item = status == 200 and data and data.item
+		if typeof(item) ~= "table" then
+			self:_spotifyIdle("Nothing playing")
+			return 10
+		end
+		local names = {}
+		for _, entry in typeof(item.artists) == "table" and item.artists or {} do table.insert(names, tostring(entry.name)) end
+		if #names == 0 and typeof(item.show) == "table" then table.insert(names, tostring(item.show.name)) end
+		state.Track, state.Playing = tostring(item.id or item.uri or item.name), data.is_playing == true
+		state.Progress, state.Duration, state.At = tonumber(data.progress_ms) or 0, tonumber(item.duration_ms) or 0, os.clock()
+		setRaw(parts.Title, tostring(item.name), true)
+		setRaw(parts.Artist, table.concat(names, ", "), true)
+		local images = typeof(item.album) == "table" and item.album.images or item.images
+		local best
+		for _, image in typeof(images) == "table" and images or {} do
+			if typeof(image.url) == "string" and (not best or math.abs((tonumber(image.width) or 640) - 300) < math.abs((tonumber(best.width) or 640) - 300)) then best = image end
+		end
+		self:_spotifyArt(best and best.url)
+		self:_spotifyProgress()
+		return state.Playing and 5 or 10
+	end
+
+	function Window:_spotifyControl(method, path)
+		local state = self.SpotifyState
+		if state.Controlling then return end
+		state.Controlling = true
+		state.Revision = (state.Revision or 0) + 1
+		local status, data = self:_spotifyRequest(method, path)
+		state.Controlling = false
+		if self.Screen.Parent == nil then return end
+		if status and status >= 200 and status < 300 then
+			if path == "/pause" or path == "/play" then
+				if state.Playing then state.Progress = self:_spotifyProgress() end
+				state.Playing, state.At = path == "/play", os.clock()
+				self:_spotifyProgress()
+			end
+		elseif status == 404 then
+			self:Notify({ Type = "warning", Text = "Open Spotify on a device first." })
+		elseif status == 429 then
+			self:Notify({ Type = "warning", Text = "Spotify is limiting requests. Try again later." })
+		else
+			self:Notify({ Type = "warning", Text = status and "Spotify can't do that right now." or data })
+		end
+		state.Revision += 1
+		if status ~= 429 then state.NextPoll = os.clock() + 0.7 end
+	end
+
+	function Window:_startSpotify()
+		local state = self.SpotifyState
+		if state.Running then return end
+		state.Running = true
+		task.spawn(function()
+			while self.Screen.Parent ~= nil do
+				if self.Spotify.Visible then
+					local progress = self:_spotifyProgress()
+					if state.Playing and state.Duration > 0 and progress >= state.Duration and state.Finished ~= state.Track then
+						state.Finished = state.Track
+						state.NextPoll = math.min(state.NextPoll, os.clock() + 0.7)
+					elseif progress < state.Duration then
+						state.Finished = nil
+					end
+					if not state.Polling and os.clock() >= state.NextPoll then
+						state.Polling, state.NextPoll = true, math.huge
+						task.spawn(function()
+							local ok, delay = pcall(self._spotifyPoll, self)
+							state.Polling = false
+							state.NextPoll = math.min(state.NextPoll, os.clock() + (ok and delay or 15))
+						end)
+					end
+				end
+				task.wait(0.25)
+			end
+			if state.ArtFile and typeof(delfile) == "function" then pcall(delfile, state.ArtFile) end
+		end)
+	end
+
+	function Window:_spotifyReset()
+		local state = self.SpotifyState
+		state.Token, state.NextPoll = nil, 0
+		state.Session = (state.Session or 0) + 1
+	end
+
+	function Window:_connectSpotify()
+		local state = self.SpotifyState
+		if state.Connecting then
+			if typeof(setclipboard) == "function" and state.Link then pcall(setclipboard, state.Link) end
+			self:Notify("Spotify link copied. Open it in your browser.")
+			return
+		end
+		state.Connecting = true
+		local before = self:_spotifyToken() and state.Linked or 0
+		local ok, data = self:_cloud("POST", "/spotify/connect")
+		if not ok then
+			state.Connecting = false
+			self:NotifyError(data)
+			return
+		end
+		state.Link = data.url
+		local copied = typeof(setclipboard) == "function" and pcall(setclipboard, data.url)
+		self:Notify({ Text = copied and "Spotify link copied. Open it in your browser." or data.url, Raw = not copied, Duration = copied and 6 or 60 })
+		self:_spotifyStatus("Waiting For Browser")
+		local finish = os.clock() + 900
+		while self.Screen.Parent ~= nil and state.Connecting and os.clock() < finish do
+			task.wait(4)
+			local found, answer = self:_cloud("GET", "/spotify/token")
+			if state.Connecting and found and (tonumber(answer.linked) or 0) > before then
+				state.Connecting = false
+				self:_spotifyReset()
+				self:_spotifyStatus("Connected")
+				if self.SpotifyToggle then self.SpotifyToggle:Set(true) end
+				self:Notify("Spotify connected.")
+				return
+			end
+		end
+		if state.Connecting then
+			state.Connecting = false
+			self:_spotifyStatus(before > 0 and "Connected" or "Not Connected")
+		end
+	end
+
+	function Window:_disconnectSpotify()
+		local ok, err = self:_cloud("DELETE", "/spotify")
+		if not ok then self:NotifyError(err) return end
+		self.SpotifyState.Connecting = false
+		self:_spotifyReset()
+		self:_spotifyIdle("Not connected")
+		self:_spotifyStatus("Not Connected")
+		self:Notify("Spotify disconnected.")
+	end
+
+	function Window:_spotifySettings(tab)
+		local section = tab:Section({ Name = "Spotify", Icon = "music", Side = 2 })
+		self.SpotifyToggle = section:Toggle({ Name = "Show Spotify Widget", Default = self.OverlayOn.Spotify, Flag = "BlossomSpotify", Callback = function(value) self:_setOverlay("Spotify", value) end })
+		self.SpotifyLabel = section:Label({ Name = "Status: Checking" })
+		section:Button({ Name = "Connect Spotify", Callback = function() self:_connectSpotify() end })
+		section:Button({ Name = "Disconnect Spotify", Callback = function() self:_disconnectSpotify() end })
+		task.spawn(function()
+			local token, problem = self:_spotifyToken()
+			if not token and problem ~= "Not connected" then self:_spotifyStatus("Offline") end
+		end)
+	end
 end
 
 function Window:_trackLogo(icon)
@@ -4906,7 +5313,7 @@ function Blossom.new(options)
 		ThemeClock = 0, SidebarY = Metrics.FirstCategory, SidebarHasTabs = false, SidebarAfterCategory = false,
 		Visible = true, ThemeName = startTheme, LogoImages = {}, ConfigFolder = options.ConfigFolder or "Blossom", CloudUrl = options.CloudUrl, ManualAutoload = options.ManualAutoload == true, MenuKey = options.MenuKey or Enum.KeyCode.Delete,
 		LastPopupTime = 0, DropdownClosedAt = 0,
-		OverlayOn = { Watermark = true, Hotkeys = true }, OverlayChosen = {}, HotkeysPending = options.HotkeysWhenUsed == true,
+		OverlayOn = { Watermark = true, Hotkeys = true, Spotify = false }, OverlayChosen = {}, HotkeysPending = options.HotkeysWhenUsed == true,
 		Quiet = readSilent() and (options.TouchButton ~= false or not touchOnly()),
 	}, Window)
 	if options.Logo then
@@ -4992,6 +5399,7 @@ function Blossom.new(options)
 	win:_buildSnow(options.Snow == nil and startTheme == "Christmas" and not (UserInputService.TouchEnabled and not UserInputService.MouseEnabled) or options.Snow == true)
 	win:_buildWatermark(options)
 	win:_buildHotkeys()
+	win:_buildSpotify()
 	win:_buildKeybindMenu()
 	win:_buildPicker()
 	win:_buildSearch()
