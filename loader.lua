@@ -377,7 +377,7 @@ local LuarmorScriptIds = {
     AOTR = "a63c0c5667d3bff2e6b5416d51e03769",
     AOTRCalamity = "da01dec9cac401326760fe98ae018f7c",
     ABizarreRun = "1beffe3e89f9490b79c1f8d37520d1ee",
-    ThrowFoodABizarreRun = "5166b69f34db48b2df9b9a6c2e36da8b",
+    EleonsABizarreRun = "28b33ccfb135112b030c0ff27e07bc50",
     UrbanReloadPhantomForces = "d04464072cea6785328c3a54b72998ee",
     Nights99 = "5f6e43e55f49da0e5488283804c5e97b",
     BloxNG = "fd3ae3fc30a4b504a9e4fd003e680638",
@@ -409,7 +409,7 @@ for name, url in pairs(getgenv().NobulemLuarmorAdUrls or {}) do LuarmorAdUrls[na
 local AnimeAdventuresShinobiOriginsScriptId = LuarmorScriptIds.AnimeAdventuresShinobiOrigins or ""
 local BloxFruitsWantedScriptId = LuarmorScriptIds.BloxFruitsWanted or ""
 local HypershotRivalsScriptId = LuarmorScriptIds.HypershotRivals or ""
-local ThrowFoodABizarreRunScriptId = LuarmorScriptIds.ThrowFoodABizarreRun or ""
+local EleonsABizarreRunScriptId = LuarmorScriptIds.EleonsABizarreRun or ""
 local UrbanReloadPhantomForcesScriptId = LuarmorScriptIds.UrbanReloadPhantomForces or ""
 local RestaurantTycoon3BarberEmpireScriptId = LuarmorScriptIds.RestaurantTycoon3BarberEmpire or ""
 local MM2AdoptMeScriptId = LuarmorScriptIds.MM2AdoptMe or ""
@@ -573,16 +573,16 @@ local Games = {
         UniverseId      = 9867225552,
         GameName        = "A Bizarre Run",
         SaveFile        = "nobulem_key.txt",
-        LuarmorScriptId = ThrowFoodABizarreRunScriptId ~= "" and ThrowFoodABizarreRunScriptId or LuarmorScriptIds.ABizarreRun or "",
+        LuarmorScriptId = EleonsABizarreRunScriptId ~= "" and EleonsABizarreRunScriptId or LuarmorScriptIds.ABizarreRun or "",
         GetKeyUrl       = LuarmorAdUrls.ABizarreRun or LuarmorAdUrls.Default or "",
     },
     {
-        PlaceIds        = { 120219252362013 },
-        UniverseId      = 10766972131,
-        GameName        = "Throw Food For Animals",
+        PlaceIds        = { 135338626509366, 128481325622882 },
+        UniverseId      = 10066492989,
+        GameName        = "Eleons",
         SaveFile        = "nobulem_key.txt",
-        LuarmorScriptId = ThrowFoodABizarreRunScriptId,
-        GetKeyUrl       = LuarmorAdUrls.ThrowFoodForAnimals or LuarmorAdUrls.Default or "",
+        LuarmorScriptId = EleonsABizarreRunScriptId,
+        GetKeyUrl       = LuarmorAdUrls.Eleons or LuarmorAdUrls.Default or "",
     },
     {
         PlaceIds        = { 104067066727140 },
