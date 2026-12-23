@@ -5288,6 +5288,8 @@ do
 	function Window:_spotifyProblem(status, data)
 		if not status then return data end
 		if status == 429 then return "Spotify is limiting requests" end
+		local problem = typeof(data) == "table" and typeof(data.error) == "table" and tostring(data.error.message) or ""
+		if status == 403 and string.find(string.lower(problem), "premium", 1, true) then return "Needs Spotify Premium" end
 		if status == 403 or status == 404 then return self.SpotifyState.Playlist and "Spotify won't share this playlist" or "Not available" end
 		return "Can't reach Spotify"
 	end
