@@ -391,7 +391,7 @@ local LuarmorScriptIds = {
     MM2AdoptMe = "d1abdbcebb05df0469ab9182365a85a5",
     SnipeForAnimals = "bb3ec6a7fc67589734b5e3042a2bd688",
     RenpoSnipeForAnimals = "c06486184415460d74ad8b96e6f748c2",
-    BloxNGNativeSoutherner = "628ab073440911e0d15ac265b62e03b1",
+    BloxNGJailbird = "20d788d4aa0c65de6bb753ac91ec9645",
     MurderersVsSheriffsRagdollSoccer = "9bd2951bfda55427d054c59520c76a78",
     RobRushDandysWorld = "e0bc235c8c80ac937a30bb3be0b817cc",
     LinkStartVoxSeas = "400dd19aff8c647a5464a71e5857c6ea",
@@ -415,7 +415,7 @@ local RestaurantTycoon3BarberEmpireScriptId = LuarmorScriptIds.RestaurantTycoon3
 local MM2AdoptMeScriptId = LuarmorScriptIds.MM2AdoptMe or ""
 local RenpoSnipeForAnimalsScriptId = LuarmorScriptIds.RenpoSnipeForAnimals or ""
 local BeeSwarmAnimePixelLegendsScriptId = LuarmorScriptIds.BeeSwarmAnimePixelLegends or LuarmorScriptIds.BeeSwarm or ""
-local BloxNGNativeSouthernerScriptId = LuarmorScriptIds.BloxNGNativeSoutherner or ""
+local BloxNGJailbirdScriptId = LuarmorScriptIds.BloxNGJailbird or ""
 local RobRushDandysWorldScriptId = LuarmorScriptIds.RobRushDandysWorld or ""
 local LinkStartVoxSeasScriptId = LuarmorScriptIds.LinkStartVoxSeas or ""
 local MurderersVsSheriffsRagdollSoccerScriptId = LuarmorScriptIds.MurderersVsSheriffsRagdollSoccer or ""
@@ -438,17 +438,17 @@ local Games = {
         UniverseId      = 10770604649,
         GameName        = "BloxNG",
         SaveFile        = "nobulem_key.txt",
-        LuarmorScriptId = BloxNGNativeSouthernerScriptId ~= "" and BloxNGNativeSouthernerScriptId or LuarmorScriptIds.BloxNG or "",
+        LuarmorScriptId = BloxNGJailbirdScriptId ~= "" and BloxNGJailbirdScriptId or LuarmorScriptIds.BloxNG or "",
         GetKeyUrl       = LuarmorAdUrls.BloxNG or LuarmorAdUrls.Default or "",
     },
     {
-        PlaceIds        = { 129481103505596 },
-        SubplaceRoots   = { 129481103505596 },
-        UniverseId      = 10775400864,
-        GameName        = "Native Southerner",
+        PlaceIds        = { 14772802900, 14939963714 },
+        SubplaceRoots   = { 14772802900 },
+        UniverseId      = 5091490171,
+        GameName        = "Jailbird",
         SaveFile        = "nobulem_key.txt",
-        LuarmorScriptId = BloxNGNativeSouthernerScriptId,
-        GetKeyUrl       = LuarmorAdUrls.NativeSoutherner or LuarmorAdUrls.Default or "",
+        LuarmorScriptId = BloxNGJailbirdScriptId,
+        GetKeyUrl       = LuarmorAdUrls.Jailbird or LuarmorAdUrls.Default or "",
     },
     {
         PlaceIds        = { 79546208627805, 126371807511901, 126509999114328 },
