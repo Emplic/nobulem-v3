@@ -4689,6 +4689,7 @@ function Window:BuildSettings(tab)
 	self.HotkeyToggle = menu:Toggle({ Name = "Hotkey List", Default = self.OverlayOn.Hotkeys, Flag = OverlayFlags.Hotkeys, Callback = function(value) self:_setOverlay("Hotkeys", value) end })
 	if self.Started then self:_showOverlays() end
 	menu:Toggle({ Name = "Snowfall", Default = self.SnowLayer ~= nil and self.SnowLayer.Visible, NoSave = true, Callback = function(value) self:SetSnow(value) end })
+	menu:Toggle({ Name = "Christmas Lights", Default = self.DecorLayer ~= nil and self.DecorLayer.Visible, NoSave = true, Callback = function(value) self:SetDecor(value) end })
 	menu:Toggle({ Name = "Silent Execute", Default = readSilent(), NoSave = true, Callback = writeSilent })
 	menu:Slider({ Name = "Auto Close Next Execute", Min = 0, Max = 60, Default = readAutoClose(self), Suffix = "s", NoSave = true, Callback = function(value) writeAutoClose(self, value) end })
 	menu:Dropdown({ Raw = true, Name = "Font", Options = FontOrder, Default = "Builder Sans", NoSave = true, Callback = function(value) self:SetFont(value) end })
@@ -5840,6 +5841,82 @@ function Window:SetSnow(enabled)
 	if self.SnowLayer then self.SnowLayer.Visible = enabled == true end
 end
 
+function Window:_buildDecor(enabled)
+	local decor = new("Frame", { Name = "Decor", Size = Dim2(1, 0, 1, 0), ZIndex = 2, Visible = enabled }, self.Holder)
+	self.DecorLayer = decor
+	local drifts = {}
+	for index, side in { { X = 0, Offset = 12, Bumps = { 7, 15, 20, 14, 17, 9, 4 } }, { X = 1, Offset = -146, Bumps = { 4, 10, 16, 13, 21, 15, 7 } } } do
+		local clip = new("Frame", { Name = "SnowDrift", Position = Dim2(side.X, side.Offset, 0, -22), Size = Offset(134, 23), ClipsDescendants = true }, decor)
+		local drift = new("Frame", { Position = Offset(0, 23), Size = Dim2(1, 0, 1, 0) }, clip)
+		for layer, color in { Color3.fromRGB(255, 255, 255), Color3.fromRGB(198, 212, 236) } do
+			for bump, height in side.Bumps do
+				local lift = layer == 1 and height or height * 0.4
+				new("Frame", {
+					BackgroundColor3 = color, BackgroundTransparency = 0, AnchorPoint = Vec2(0.5, 0), Radius = FULL, ZIndex = layer,
+					Position = Offset(19 + (bump - 1) * 16, round(23 - lift)), Size = Offset(38, 38),
+				}, drift)
+			end
+		end
+		drifts[index] = drift
+	end
+	local unit, sag, wire = 96, 11, Color3.fromRGB(74, 74, 82)
+	local colors = { Color3.fromRGB(240, 70, 78), Color3.fromRGB(56, 186, 122), Color3.fromRGB(255, 201, 71), Color3.fromRGB(84, 148, 255) }
+	local lights = new("Frame", { Name = "Lights", AnchorPoint = Vec2(0.5, 0), Position = Dim2(0.5, 0, 1, 0), Size = Dim2(1, -8, 0, 26), ClipsDescendants = true }, decor)
+	local strands, bulbs = {}, {}
+	local function drop(t) return 1 + 4 * sag * t * (1 - t) end
+	local function strand(index)
+		local frame = new("Frame", { Size = Offset(unit, 26) }, lights)
+		for segment = 1, 6 do
+			local from, to = (segment - 1) / 6, segment / 6
+			local rise, run = drop(to) - drop(from), unit / 6
+			new("Frame", {
+				BackgroundColor3 = wire, BackgroundTransparency = 0, AnchorPoint = Vec2(0.5, 0.5), Rotation = math.deg(math.atan2(rise, run)),
+				Position = Offset((from + to) / 2 * unit, (drop(from) + drop(to)) / 2), Size = Offset(math.sqrt(rise * rise + run * run) + 0.6, 1),
+			}, frame)
+		end
+		for slot = 1, 3 do
+			local t = (slot - 0.5) / 3
+			local x, y = round(t * unit), round(drop(t))
+			local color = colors[((index - 1) * 3 + slot - 1) % #colors + 1]
+			new("Frame", { BackgroundColor3 = wire, BackgroundTransparency = 0, Position = Offset(x - 2, y), Size = Offset(4, 3), ZIndex = 2 }, frame)
+			local bulb = new("Frame", { BackgroundColor3 = color, BackgroundTransparency = 0, Position = Offset(x - 3, y + 2), Size = Offset(6, 9), Radius = FULL, ZIndex = 3 }, frame)
+			table.insert(bulbs, { Frame = bulb, Color = color, Dim = color:Lerp(Color3.new(0, 0, 0), 0.68), Phase = (index * 3 + slot) * 1.9 })
+		end
+		return frame
+	end
+	local function layout()
+		local width = self.Width - 8
+		local count = math.ceil(width / unit)
+		for index = 1, math.max(count, #strands) do
+			strands[index] = strands[index] or strand(index)
+			strands[index].Visible = index <= count
+			strands[index].Position = Offset(round((width - count * unit) / 2) + (index - 1) * unit, 0)
+		end
+	end
+	layout()
+	table.insert(self.ResizeJobs, layout)
+	local clock, due, settled = 0, 0, 0
+	local function step(dt)
+		if not decor.Visible or not self.Holder.Visible then return end
+		clock += dt
+		if settled < 1 then
+			settled = math.min(settled + dt / 12, 1)
+			for _, drift in drifts do drift.Position = Offset(0, round(23 * (1 - settled) ^ 2)) end
+		end
+		if clock < due then return end
+		due = clock + 0.08
+		for _, bulb in bulbs do
+			bulb.Frame.BackgroundColor3 = bulb.Dim:Lerp(bulb.Color, math.clamp(0.62 + math.sin(clock * 2.1 + bulb.Phase) * 0.6, 0, 1))
+		end
+	end
+	Jobs[step] = true
+	table.insert(self.Jobs, step)
+end
+
+function Window:SetDecor(enabled)
+	if self.DecorLayer then self.DecorLayer.Visible = enabled == true end
+end
+
 function Window:_buildTouchButton()
 	local button = new("ImageButton", {
 		Name = "MenuButton", Bg = "Background", AutoButtonColor = false, Size = Offset(44, 44), Position = Offset(16, 120),
@@ -5981,7 +6058,9 @@ function Blossom.new(options)
 	win.Dropdowns = new("Frame", { Name = "Dropdowns", Size = Dim2(1, 0, 1, 0), ZIndex = 45 }, screen)
 	win.Notifications = new("Frame", { Name = "Notifications", Position = Offset(16, 16), Size = Offset(600, 600), ZIndex = 50 }, screen)
 
-	win:_buildSnow(options.Snow == nil and startTheme == "Christmas" and not (UserInputService.TouchEnabled and not UserInputService.MouseEnabled) or options.Snow == true)
+	local festive = options.Snow == nil and startTheme == "Christmas" and not (UserInputService.TouchEnabled and not UserInputService.MouseEnabled) or options.Snow == true
+	win:_buildSnow(festive)
+	win:_buildDecor(festive)
 	win:_buildWatermark(options)
 	win:_buildHotkeys()
 	win:_buildSpotify()

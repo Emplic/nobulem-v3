@@ -63,13 +63,20 @@ local config = {
     UnsupportedExecutors = { "solara", "velocity", "xeno", "yub", "jjsploit", "wrd", "wearedevs" },
     MalwareExecutors = { "jjsploit", "wrd", "wearedevs" },
     LifetimePrice = "$19.99",
-    MonthlyPrice = "$6.99",
+    MonthlyPrice = "$9.99",
+    Sale = { Code = "XMAS", Label = "-10%", Ends = 1798459200, LifetimePrice = "$17.99", MonthlyPrice = "$8.99" },
     MinutesPerCheckpoint = 3,
     PreloadNudgeSeconds = 3.5,
     UpsellSeconds = 8,
     LifetimeThreshold = 3 * 86400,
     ShowPremiumPopup = LoaderConfig.ShowPremiumPopup ~= false,
 }
+
+local Sale = os.time() < config.Sale.Ends and config.Sale or nil
+if Sale then
+    Sale.OldPrice = config.LifetimePrice
+    config.LifetimePrice, config.MonthlyPrice = Sale.LifetimePrice, Sale.MonthlyPrice
+end
 
 local IsChristmas = (function()
     local ok, now = pcall(os.date, "*t")
@@ -1003,7 +1010,8 @@ local function CopyText(value, message)
 end
 
 local function CopyCheckout()
-    CopyText(config.BuyUrl, L("Checkout link copied. Paste it in your browser."))
+    local message = L("Checkout link copied. Paste it in your browser.")
+    CopyText(config.BuyUrl, Sale and L("{0} {1}", message, Sale.Code .. " = " .. Sale.Label) or message)
 end
 
 local Gui = nil
@@ -1718,12 +1726,32 @@ function OpenWindow(opts)
     Lang.Put(lifetime.Aside, L("skip the links"))
     local priceRow = Row(lifetime.Card, lifetime.Order(), 24)
     Text(priceRow, {
-        Text = L("{0}{1}{2}", config.LifetimePrice .. (" <font size=\"12\" color=\"%s\">"):format(Hex(Theme.InactiveText)), L("one time"), "</font>"),
+        Text = Sale and ("%s <font size=\"13\" color=\"%s\"><s>%s</s></font>"):format(config.LifetimePrice, Hex(Theme.InactiveText), Sale.OldPrice)
+            or L("{0}{1}{2}", config.LifetimePrice .. (" <font size=\"12\" color=\"%s\">"):format(Hex(Theme.InactiveText)), L("one time"), "</font>"),
         TextSize = 20,
         Weight = Enum.FontWeight.Bold,
         RowH = 24,
         Rich = true,
     })
+    if Sale then
+        local codePill = New("TextButton", {
+            BackgroundColor3 = Theme.Accent,
+            BackgroundTransparency = 0,
+            AnchorPoint = Vector2.new(1, 0),
+            Position = Dim2(1, 0, 0, 1),
+            Size = Offset(86, 22),
+            Radius = M.PillRadius,
+        }, priceRow)
+        RegisterControl(codePill)
+        Text(codePill, {
+            Text = Sale.Code .. " " .. Sale.Label,
+            TextSize = 12,
+            Weight = Enum.FontWeight.Bold,
+            RowH = 22,
+            Align = Enum.TextXAlignment.Center,
+        })
+        codePill.Activated:Connect(function() CopyText(Sale.Code, L("Code {0} copied. Enter it at checkout.", Sale.Code)) end)
+    end
     CheckRow(lifetime, L("No keys or links, ever"))
     CheckRow(lifetime, L("Every current and future script"))
     CheckRow(lifetime, L("Priority updates and support"))
@@ -1982,7 +2010,7 @@ function OpenWindow(opts)
         local upsell = Section(successColumns[1], L("Make this your last key"), "gem")
         Paragraph(upsell.Card, upsell.Order(),
             L("Free keys run out. Lifetime is {0}, paid once: no links, every script, forever.",
-                ("<font color=\"%s\">%s</font>"):format(Hex(Theme.Text), config.LifetimePrice)))
+                ("<font color=\"%s\">%s</font>"):format(Hex(Theme.Text), config.LifetimePrice .. (Sale and " (" .. Sale.Code .. " " .. Sale.Label .. ")" or ""))))
         local buttons = ButtonRow(upsell.Card, upsell.Order())
         local buy = Button(buttons, { Text = L("Go keyless"), Order = 1, Size = UDim2.fromScale(0, 1), Primary = true })
         local skip = Button(buttons, { Text = L("Continue"), Order = 2, Size = UDim2.fromScale(0, 1) })
@@ -2149,6 +2177,61 @@ function OpenWindow(opts)
                 flake.Frame.BackgroundTransparency = 1 - (1 - flake.Base) * alpha
             end
         end))
+
+        local decor = New("Frame", { Name = "Decor", Size = Dim2(1, 0, 1, 0), ZIndex = 2 }, holder)
+        local drifts = {}
+        for index, side in { { X = 0, Offset = 12, Bumps = { 7, 15, 20, 14, 17, 9, 4 } }, { X = 1, Offset = -146, Bumps = { 4, 10, 16, 13, 21, 15, 7 } } } do
+            local clip = New("Frame", { Position = Dim2(side.X, side.Offset, 0, -22), Size = Offset(134, 23), ClipsDescendants = true }, decor)
+            local drift = New("Frame", { Position = Offset(0, 23), Size = Dim2(1, 0, 1, 0) }, clip)
+            for layer, color in { RGB(255, 255, 255), RGB(198, 212, 236) } do
+                for bump, height in side.Bumps do
+                    local lift = layer == 1 and height or height * 0.4
+                    New("Frame", {
+                        BackgroundColor3 = color, BackgroundTransparency = 0, AnchorPoint = Vector2.new(0.5, 0), Radius = FULL, ZIndex = layer,
+                        Position = Offset(19 + (bump - 1) * 16, round(23 - lift)), Size = Offset(38, 38),
+                    }, drift)
+                end
+            end
+            drifts[index] = drift
+        end
+        local unit, sag, wire = 96, 11, RGB(74, 74, 82)
+        local colors = { RGB(240, 70, 78), RGB(56, 186, 122), RGB(255, 201, 71), RGB(84, 148, 255) }
+        local lights = New("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = Dim2(0.5, 0, 1, 0), Size = Dim2(1, -8, 0, 26), ClipsDescendants = true }, decor)
+        local bulbs = {}
+        local function Drop(t) return 1 + 4 * sag * t * (1 - t) end
+        local count = math.ceil((WINDOW_W - 8) / unit)
+        for index = 1, count do
+            local strand = New("Frame", { Position = Offset(round((WINDOW_W - 8 - count * unit) / 2) + (index - 1) * unit, 0), Size = Offset(unit, 26) }, lights)
+            for segment = 1, 6 do
+                local from, to = (segment - 1) / 6, segment / 6
+                local rise, run = Drop(to) - Drop(from), unit / 6
+                New("Frame", {
+                    BackgroundColor3 = wire, BackgroundTransparency = 0, AnchorPoint = Vector2.new(0.5, 0.5), Rotation = math.deg(math.atan2(rise, run)),
+                    Position = Offset((from + to) / 2 * unit, (Drop(from) + Drop(to)) / 2), Size = Offset(math.sqrt(rise * rise + run * run) + 0.6, 1),
+                }, strand)
+            end
+            for slot = 1, 3 do
+                local t = (slot - 0.5) / 3
+                local x, y = round(t * unit), round(Drop(t))
+                local color = colors[((index - 1) * 3 + slot - 1) % #colors + 1]
+                New("Frame", { BackgroundColor3 = wire, BackgroundTransparency = 0, Position = Offset(x - 2, y), Size = Offset(4, 3), ZIndex = 2 }, strand)
+                local bulb = New("Frame", { BackgroundColor3 = color, BackgroundTransparency = 0, Position = Offset(x - 3, y + 2), Size = Offset(6, 9), Radius = FULL, ZIndex = 3 }, strand)
+                table.insert(bulbs, { Frame = bulb, Color = color, Dim = color:Lerp(Color3.new(0, 0, 0), 0.68), Phase = (index * 3 + slot) * 1.9 })
+            end
+        end
+        local clock, due, settled = 0, 0, 0
+        Track(RunService.RenderStepped:Connect(function(dt)
+            clock += dt
+            if settled < 1 then
+                settled = math.min(settled + dt / 12, 1)
+                for _, drift in drifts do drift.Position = Offset(0, round(23 * (1 - settled) ^ 2)) end
+            end
+            if clock < due then return end
+            due = clock + 0.08
+            for _, bulb in bulbs do
+                bulb.Frame.BackgroundColor3 = bulb.Dim:Lerp(bulb.Color, math.clamp(0.62 + math.sin(clock * 2.1 + bulb.Phase) * 0.6, 0, 1))
+            end
+        end))
     end
 
     scale.Scale = fit * 0.97
@@ -2210,7 +2293,7 @@ for _, key in candidates do
             Notify(isSaved and L("Welcome back. Starting {0}.", GameName) or L("Key accepted. Starting {0}.", GameName), "success", 4)
         end
         if config.ShowPremiumPopup and not isLifetime and not Silent then
-            Notify(L("Skip keys: Lifetime is {0} once at {1}", config.LifetimePrice, "nobulem.com"), "info", 6)
+            Notify(L("Skip keys: Lifetime is {0} once at {1}", config.LifetimePrice .. (Sale and " (" .. Sale.Code .. " " .. Sale.Label .. ")" or ""), "nobulem.com"), "info", 6)
         end
         StartScript(key, result.sdk, result)
         return
