@@ -4477,6 +4477,62 @@ function Window:LoadAutoload()
 	return false
 end
 
+function Window:_hasControl(patterns)
+	for _, item in self.Index do
+		local name = string.lower(tostring(item.Name))
+		for _, pattern in patterns do
+			if string.find(name, pattern, 1, true) then return true end
+		end
+	end
+	return false
+end
+
+function Window:_performanceSettings(tab)
+	local canCap = typeof(setfpscap) == "function" and not self:_hasControl({ "fps cap", "limit fps", "max fps" })
+	local canRender = not self:_hasControl({ "3d rendering" })
+	if not canCap and not canRender then return end
+	local runService = game:GetService("RunService")
+	local capOn, capValue, previous, hidden = false, 60, nil, false
+	local function applyCap()
+		if capOn then
+			if previous == nil then
+				local ok, current = pcall(function() return getfpscap() end)
+				previous = ok and tonumber(current) or 60
+			end
+			pcall(setfpscap, capValue)
+		elseif previous ~= nil then
+			pcall(setfpscap, previous)
+			previous = nil
+		end
+	end
+	local function setHidden(value)
+		if value == hidden then return end
+		local ok = pcall(function() runService:Set3dRenderingEnabled(not value) end)
+		if ok then hidden = value end
+	end
+	local section = tab:Section({ Name = "Performance", Icon = "cube", Side = 2 })
+	if canCap then
+		section:Toggle({ Name = "Set FPS Cap", Default = false, Flag = "BlossomFpsCapOn", Callback = function(value)
+			capOn = value == true
+			applyCap()
+		end })
+		section:Slider({ Name = "FPS Cap Value", Min = 5, Max = 360, Default = 60, Flag = "BlossomFpsCap", Callback = function(value)
+			capValue = tonumber(value) or 60
+			applyCap()
+		end })
+	end
+	if canRender then
+		section:Toggle({ Name = "Disable 3D Rendering", Default = false, Flag = "BlossomNoRender", Callback = function(value)
+			setHidden(value == true)
+		end })
+	end
+	self.RestorePerformance = function()
+		capOn = false
+		applyCap()
+		setHidden(false)
+	end
+end
+
 function Window:BuildSettings(tab)
 	local selected
 	local saved = readAutoload(self)
@@ -4656,6 +4712,8 @@ function Window:BuildSettings(tab)
 		languageCodes[name] = entry[1]
 		if entry[1] == Translator.Language then languageName = name end
 	end
+	self:_performanceSettings(tab)
+
 	local language = tab:Section({ Name = "Language", Icon = "globe", Side = 2 })
 	language:Dropdown({ Raw = true, Name = "Language", Options = languageNames, Default = languageName, NoSave = true, Callback = function(value)
 		Translator.Configure(languageCodes[value] or "en", Translator.Enabled, true)
@@ -4803,6 +4861,7 @@ function Window:_placeOverlays()
 end
 
 function Window:Destroy()
+	if self.RestorePerformance then pcall(self.RestorePerformance) end
 	pcall(function() self:_setCursor(false) end)
 	for _, connection in self.Connections do connection:Disconnect() end
 	table.clear(Jobs)
