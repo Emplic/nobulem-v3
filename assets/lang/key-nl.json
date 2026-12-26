@@ -77,5 +77,20 @@
  "The key system failed to open: {0}": "Het sleutelsysteem kon niet openen: {0}",
  "Under maintenance": "in onderhoud",
  "Please don't run older copies until it's back.": "gebruik tot die tijd geen oude kopieën.",
- "Close": "sluiten"
+ "Close": "sluiten",
+ "Code {0} copied. Enter it at checkout.": "Code {0} gekopieerd. Vul hem in bij het afrekenen.",
+ "Copy a link, open it in your browser, then paste your key below.": "Kopieer een link, open die in je browser en plak je sleutel hieronder.",
+ "Discord invite copied. Open a ticket to pay {0} Robux.": "Discord-invite gekopieerd. Open een ticket om {0} Robux te betalen.",
+ "Get Lifetime": "Koop Lifetime",
+ "Lifetime is {0} once, with no more links.": "Lifetime is eenmalig {0}, zonder links meer.",
+ "No more key links": "Geen sleutellinks meer",
+ "Paid once. About the same as {0} months at {1}.": "Eenmalig betalen. Ongeveer evenveel als {0} maanden à {1}.",
+ "Priority Discord support": "Voorrang bij Discord-support",
+ "That was free key number {0}.": "Dat was gratis sleutel nummer {0}.",
+ "Your key ran out. Grab a new one above, or stop renewing with Lifetime.": "Je sleutel is verlopen. Haal hierboven een nieuwe, of stop met verlengen met Lifetime.",
+ "Your key runs out in {0}. Lifetime is {1} once at {2}": "Je sleutel verloopt over {0}. Lifetime is eenmalig {1} op {2}",
+ "sale ends in {0}": "actie eindigt over {0}",
+ "{0} is not supported and is malware. Change your executor now. Get a safe, supported executor at {1}.": "{0} wordt niet ondersteund en is malware. Wissel nu van executor. Haal een veilige, ondersteunde executor bij {1}.",
+ "{0} is not supported and is malware. Change your executor now: {1}": "{0} wordt niet ondersteund en is malware. Wissel nu van executor: {1}",
+ "You've unlocked {0} free keys here, about {1} minutes of links.": "Je hebt hier {0} gratis sleutels ontgrendeld – ongeveer {1} minuten aan links."
 }

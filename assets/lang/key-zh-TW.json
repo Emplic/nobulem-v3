@@ -77,5 +77,20 @@
  "The key system failed to open: {0}": "金鑰系統開啟失敗：{0}",
  "Under maintenance": "維護中",
  "Please don't run older copies until it's back.": "恢復之前請勿執行舊版本。",
- "Close": "關閉"
+ "Close": "關閉",
+ "Code {0} copied. Enter it at checkout.": "已複製優惠碼 {0}，請在結帳時輸入。",
+ "Copy a link, open it in your browser, then paste your key below.": "複製連結並在瀏覽器開啟，然後在下方貼上你的金鑰。",
+ "Discord invite copied. Open a ticket to pay {0} Robux.": "已複製 Discord 邀請。請開客服單支付 {0} Robux。",
+ "Get Lifetime": "購買終身版",
+ "Lifetime is {0} once, with no more links.": "終身版一次性 {0}，不再需要連結。",
+ "No more key links": "不再需要金鑰連結",
+ "Paid once. About the same as {0} months at {1}.": "一次付清，約等於 {0} 個月（每月 {1}）。",
+ "Priority Discord support": "Discord 優先支援",
+ "That was free key number {0}.": "這是第 {0} 組免費金鑰。",
+ "Your key ran out. Grab a new one above, or stop renewing with Lifetime.": "你的金鑰已過期。請在上方取得新金鑰，或購買終身版，不再續期。",
+ "Your key runs out in {0}. Lifetime is {1} once at {2}": "你的金鑰將在 {0} 後過期。終身版一次性 {1}，請前往 {2}",
+ "sale ends in {0}": "優惠剩餘 {0}",
+ "{0} is not supported and is malware. Change your executor now. Get a safe, supported executor at {1}.": "{0} 不受支援，而且是惡意軟體。請立即更換執行器。前往 {1} 取得安全且受支援的執行器。",
+ "{0} is not supported and is malware. Change your executor now: {1}": "{0} 不受支援，而且是惡意軟體。請立即更換執行器：{1}",
+ "You've unlocked {0} free keys here, about {1} minutes of links.": "已解鎖 {0} 組免費金鑰 — 約 {1} 分鐘的連結。"
 }

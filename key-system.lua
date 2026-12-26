@@ -64,10 +64,13 @@ local config = {
     MalwareExecutors = { "jjsploit", "wrd", "wearedevs" },
     LifetimePrice = "$19.99",
     MonthlyPrice = "$9.99",
-    Sale = { Code = "XMAS", Label = "-10%", Ends = 1798459200, LifetimePrice = "$17.99", MonthlyPrice = "$8.99" },
+    LifetimeRobux = "3,000",
+    Sale = { Code = "XMAS", Label = "-10%", Ends = 1798459200, LifetimePrice = "$17.99", MonthlyPrice = "$8.99", LifetimeRobux = "2,700" },
     MinutesPerCheckpoint = 3,
     PreloadNudgeSeconds = 3.5,
-    UpsellSeconds = 8,
+    UpsellSeconds = 6,
+    UpsellFromKey = 2,
+    ExpiryNudgeSeconds = 3 * 3600,
     LifetimeThreshold = 3 * 86400,
     ShowPremiumPopup = LoaderConfig.ShowPremiumPopup ~= false,
 }
@@ -75,7 +78,7 @@ local config = {
 local Sale = os.time() < config.Sale.Ends and config.Sale or nil
 if Sale then
     Sale.OldPrice = config.LifetimePrice
-    config.LifetimePrice, config.MonthlyPrice = Sale.LifetimePrice, Sale.MonthlyPrice
+    config.LifetimePrice, config.MonthlyPrice, config.LifetimeRobux = Sale.LifetimePrice, Sale.MonthlyPrice, Sale.LifetimeRobux
 end
 
 local IsChristmas = (function()
@@ -332,6 +335,10 @@ do
     end
 end
 
+if PreviewMode and type(LoaderConfig.PreviewStats) == "table" then
+    for name, value in LoaderConfig.PreviewStats do Stats[name] = value end
+end
+
 local function SaveStats()
     if not writefile or not EnsureFolder() then return end
     local ok, encoded = pcall(HttpService.JSONEncode, HttpService, Stats)
@@ -361,20 +368,19 @@ local function CountCheckpoint()
     SaveStats()
 end
 
-local function IsLifetimeKey(key, expiresAt, neverExpires)
-    if neverExpires then return true end
-    if expiresAt and expiresAt > os.time() then
-        return expiresAt - os.time() > config.LifetimeThreshold
+local function KeyTier(key, result)
+    if result.neverExpires then
+        if (result.executions or 0) > 0 or Stats.lifetimeKey == HashKey(key) then return "lifetime" end
+        return "paid"
     end
-    if Stats.keyId ~= HashKey(key) or Stats.keyFirstSeen <= 0 then return false end
-    return os.time() - Stats.keyFirstSeen >= config.LifetimeThreshold
+    if result.expiresAt and result.expiresAt - os.time() > config.LifetimeThreshold then return "paid" end
+    return "free"
 end
 
 local function UsageLine()
     local count = Stats.checkpoints
-    if count <= 0 then return L("Lifetime members never see this screen.") end
-    if count == 1 then return L("You've unlocked 1 free key on this device.") end
-    return L("You've unlocked {0} free keys here - about {1} minutes of links.", count, count * config.MinutesPerCheckpoint)
+    if count < 2 then return nil end
+    return L("You've unlocked {0} free keys here, about {1} minutes of links.", count, count * config.MinutesPerCheckpoint)
 end
 
 local function FormatDuration(seconds)
@@ -385,6 +391,13 @@ local function FormatDuration(seconds)
     if days > 0 then return ("%dd %dh"):format(days, hours) end
     if hours > 0 then return ("%dh %dm"):format(hours, minutes) end
     return ("%dm"):format(math.max(1, minutes))
+end
+
+local function MonthsToMatch()
+    local lifetime = tonumber((config.LifetimePrice:gsub("[^%d%.]", "")))
+    local monthly = tonumber((config.MonthlyPrice:gsub("[^%d%.]", "")))
+    if not lifetime or not monthly or monthly <= 0 then return nil end
+    return math.round(lifetime / monthly)
 end
 
 local function IsValidKeyFormat(key)
@@ -413,7 +426,7 @@ local function ClearKeyGlobals()
 end
 
 local KeyMessages = {
-    KEY_EXPIRED = { L("This key has expired. Grab a fresh one above."), "dead" },
+    KEY_EXPIRED = { L("Your key ran out. Grab a new one above, or stop renewing with Lifetime."), "dead" },
     KEY_BANNED = { L("This key has been banned."), "dead" },
     KEY_HWID_LOCKED = { L("HWID doesn't match this key. Reset your HWID in the get-script channel on the Discord."), "rejected" },
     KEY_INCORRECT = { L("Key not found - make sure you copied all of it."), "rejected" },
@@ -441,10 +454,12 @@ local function CheckOnce(key)
     if PreviewMode then
         task.wait(0.9)
         if key == string.rep("A", 32) then
-            return { ok = true, sdk = { load_script = function() end },
-                expiresAt = os.time() + 11 * 3600 + 42 * 60 }
+            local preview = { ok = true, sdk = { load_script = function() end } }
+            for name, value in LoaderConfig.PreviewResult or { expiresAt = os.time() + 11 * 3600 + 42 * 60 } do preview[name] = value end
+            return preview
         end
-        return { ok = false, kind = "rejected", message = KeyMessages.KEY_INCORRECT[1] }
+        local code = LoaderConfig.PreviewCode or "KEY_INCORRECT"
+        return { ok = false, kind = KeyMessages[code][2], message = KeyMessages[code][1], code = code }
     end
 
     local sdkOk, sdk = pcall(GetSdk)
@@ -579,7 +594,7 @@ local M = {
     TopBarH = 44, Row = 16, HeaderH = 24, InputH = 26, ButtonH = 28,
 }
 
-local COLUMN_W = 232
+local COLUMN_W = IsPhone and 232 or 276
 local WINDOW_W, WINDOW_H = COLUMN_W * 2 + M.Pad * 3, 400
 
 local Fast = TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
@@ -1011,7 +1026,11 @@ end
 
 local function CopyCheckout()
     local message = L("Checkout link copied. Paste it in your browser.")
-    CopyText(config.BuyUrl, Sale and L("{0} {1}", message, Sale.Code .. " = " .. Sale.Label) or message)
+    return CopyText(config.BuyUrl, Sale and L("{0} {1}", message, Sale.Code .. " = " .. Sale.Label) or message)
+end
+
+local function CopyRobux()
+    return CopyText(config.DiscordInvite, L("Discord invite copied. Open a ticket to pay {0} Robux.", config.LifetimeRobux))
 end
 
 local Gui = nil
@@ -1073,20 +1092,22 @@ local function OverControl(point)
 end
 
 local function Button(parent, opts)
-    local primary = opts.Primary == true
+    local primary, solid = opts.Primary == true, opts.Solid == true
     local button = New("TextButton", {
-        Bg = "Element",
+        Bg = solid and "Accent" or "Element",
         Size = opts.Size or Dim2(1, 0, 0, M.ButtonH),
         LayoutOrder = opts.Order or 0,
         Radius = M.Radius,
-        Border = primary and "Accent" or "Outline",
+        Border = (primary or solid) and "Accent" or "Outline",
     }, parent)
-    Gradient(button)
+    if not solid then Gradient(button) end
+    local stroke = button:FindFirstChildOfClass("UIStroke")
     RegisterControl(button)
     local label = New("TextLabel", {
-        Fg = primary and "Accent" or "Text",
+        TextColor3 = solid and Color3.new(1, 1, 1) or (primary and Theme.Accent or Theme.Text),
         Text = opts.Text or "",
         TextSize = 13,
+        Weight = solid and Enum.FontWeight.Bold or nil,
         TextXAlignment = Enum.TextXAlignment.Center,
         TextTruncate = Enum.TextTruncate.AtEnd,
         Position = Offset(6, CapOffset(M.ButtonH - 2, 13)),
@@ -1095,11 +1116,11 @@ local function Button(parent, opts)
 
     local enabled, hovered, pressed = true, false, false
     local function Paint()
-        local color = Theme.Element
+        local color = solid and Theme.Accent or Theme.Element
         if enabled and pressed then
-            color = Theme.Inline
+            color = solid and Theme.Accent:Lerp(Color3.new(0, 0, 0), 0.18) or Theme.Inline
         elseif enabled and hovered then
-            color = Theme.HoveredElement
+            color = solid and Theme.Accent:Lerp(Color3.new(1, 1, 1), 0.14) or Theme.HoveredElement
         end
         Tween(button, Fast, { BackgroundColor3 = color })
         Tween(label, Fast, { TextTransparency = enabled and 0 or 0.5 })
@@ -1111,6 +1132,12 @@ local function Button(parent, opts)
 
     local controller = { Instance = button, Label = label }
     function controller.SetText(text) Lang.Put(label, text) end
+    function controller.SetPrimary(state)
+        if primary == state then return end
+        primary = state
+        Tween(stroke, Fast, { Color = state and Theme.Accent or Theme.Outline })
+        Tween(label, Fast, { TextColor3 = state and Theme.Accent or Theme.Text })
+    end
     function controller.SetEnabled(state)
         enabled = state
         Paint()
@@ -1585,7 +1612,7 @@ function OpenWindow(opts)
     if banner then Track(banner:GetPropertyChangedSignal("AbsoluteSize"):Connect(QueueResize)) end
 
     local getKey = Section(columns[1], L("Get a key"), "key")
-    Paragraph(getKey.Card, getKey.Order(), L("Pick a length, copy a link and open it in your browser. Your key shows up at the end."))
+    Paragraph(getKey.Card, getKey.Order(), L("Copy a link, open it in your browser, then paste your key below."))
 
     local hours = 12
     local segment = New("Frame", {
@@ -1696,7 +1723,7 @@ function OpenWindow(opts)
     end)
 
     local actionRow = ButtonRow(redeem.Card, redeem.Order())
-    local unlock = Button(actionRow, { Text = L("Unlock"), Order = 1, Size = UDim2.fromScale(0, 1), Primary = true })
+    local unlock = Button(actionRow, { Text = L("Unlock"), Order = 1, Size = UDim2.fromScale(0, 1) })
     local statusLabel = Paragraph(redeem.Card, redeem.Order(), "")
 
     if banner then
@@ -1722,29 +1749,38 @@ function OpenWindow(opts)
         copyLink.Instance.Position = Dim2(1, 0, 0.5, 0)
     end
 
-    local lifetime = Section(columns[2], L("Lifetime"), "gem")
-    Lang.Put(lifetime.Aside, L("skip the links"))
-    local priceRow = Row(lifetime.Card, lifetime.Order(), 24)
+    local lifetime = Section(columns[2], L("Lifetime"), "gem", Theme.Accent)
+    if Sale then
+        task.spawn(function()
+            while holder.Parent do
+                local left = Sale.Ends - os.time()
+                Lang.Put(lifetime.Aside, left > 0 and L("sale ends in {0}", FormatDuration(left)) or "")
+                task.wait(30)
+            end
+        end)
+    end
+    local priceRow = Row(lifetime.Card, lifetime.Order(), 30)
     Text(priceRow, {
-        Text = Sale and ("%s <font size=\"13\" color=\"%s\"><s>%s</s></font>"):format(config.LifetimePrice, Hex(Theme.InactiveText), Sale.OldPrice)
-            or L("{0}{1}{2}", config.LifetimePrice .. (" <font size=\"12\" color=\"%s\">"):format(Hex(Theme.InactiveText)), L("one time"), "</font>"),
-        TextSize = 20,
+        Text = Sale and ("%s <font size=\"14\" color=\"%s\"><s>%s</s></font>"):format(config.LifetimePrice, Hex(Theme.InactiveText), Sale.OldPrice)
+            or L("{0}{1}{2}", config.LifetimePrice .. (" <font size=\"13\" color=\"%s\">"):format(Hex(Theme.InactiveText)), L("one time"), "</font>"),
+        TextSize = 26,
         Weight = Enum.FontWeight.Bold,
-        RowH = 24,
+        RowH = 30,
         Rich = true,
     })
     if Sale then
         local codePill = New("TextButton", {
-            BackgroundColor3 = Theme.Accent,
-            BackgroundTransparency = 0,
+            Bg = "Element",
             AnchorPoint = Vector2.new(1, 0),
-            Position = Dim2(1, 0, 0, 1),
+            Position = Dim2(1, 0, 0, 4),
             Size = Offset(86, 22),
             Radius = M.PillRadius,
+            Border = "Accent",
         }, priceRow)
         RegisterControl(codePill)
         Text(codePill, {
             Text = Sale.Code .. " " .. Sale.Label,
+            Fg = "Accent",
             TextSize = 12,
             Weight = Enum.FontWeight.Bold,
             RowH = 22,
@@ -1752,19 +1788,18 @@ function OpenWindow(opts)
         })
         codePill.Activated:Connect(function() CopyText(Sale.Code, L("Code {0} copied. Enter it at checkout.", Sale.Code)) end)
     end
-    CheckRow(lifetime, L("No keys or links, ever"))
+    local months = MonthsToMatch()
+    if months and months >= 2 then
+        Paragraph(lifetime.Card, lifetime.Order(), L("Paid once. About the same as {0} months at {1}.", months, config.MonthlyPrice), Theme.Text)
+    end
+    CheckRow(lifetime, L("No more key links"))
     CheckRow(lifetime, L("Every current and future script"))
-    CheckRow(lifetime, L("Priority updates and support"))
-    Paragraph(lifetime.Card, lifetime.Order(),
-        L("{0} {1}", L("Premium starts at {0} for one month.", ("<font color=\"%s\">%s</font>"):format(Hex(Theme.Text), config.MonthlyPrice)), UsageLine()))
+    CheckRow(lifetime, L("Priority Discord support"))
+    local usage = UsageLine()
+    if usage then Paragraph(lifetime.Card, lifetime.Order(), usage) end
     local buyRow = ButtonRow(lifetime.Card, lifetime.Order())
-    Button(buyRow, { Text = L("Checkout"), Order = 1, Size = UDim2.fromScale(0, 1), Primary = true, Callback = CopyCheckout })
-    Button(buyRow, {
-        Text = L("All plans"),
-        Order = 2,
-        Size = UDim2.fromScale(0, 1),
-        Callback = function() CopyText(config.BuyUrl, L("Pricing link copied. Paste it in your browser.")) end,
-    })
+    Button(buyRow, { Text = L("Get Lifetime"), Order = 1, Size = UDim2.fromScale(0, 1), Solid = true, Callback = CopyCheckout })
+    Button(buyRow, { Text = L("{0} Robux", config.LifetimeRobux), Order = 2, Size = UDim2.fromScale(0, 1), Callback = CopyRobux })
 
     local support = Section(columns[2], L("Support"), "globe")
     local executorName, executorVersion = GetExecutorName()
@@ -1842,6 +1877,7 @@ function OpenWindow(opts)
         local letters = select(2, ExtractKey(input.Text):gsub("%a", ""))
         local valid = IsValidKeyFormat(ExtractKey(input.Text))
         redeem.Aside.Text = ("%d / 32"):format(math.min(letters, 99))
+        unlock.SetPrimary(valid)
         redeem.Aside.TextColor3 = valid and Theme.Success or (letters > 32 and Theme.Error or Theme.InactiveText)
     end
 
@@ -1981,10 +2017,10 @@ function OpenWindow(opts)
         local headline = Row(done.Card, done.Order(), 22)
         Text(headline, { Text = L("You're in."), TextSize = 18, Weight = Enum.FontWeight.Bold, RowH = 22 })
         local detail = L("Starting {0} now.", GameName)
-        if details.ExpiresAt and not details.Lifetime then
+        if details.ExpiresAt then
             detail = L("{0} {1}", detail, L("Your key is good for another {0}.", ("<font color=\"%s\">%s</font>"):format(
                 Hex(Theme.Text), FormatDuration(details.ExpiresAt - os.time()))))
-        elseif details.Lifetime then
+        elseif details.Tier == "lifetime" then
             detail = L("{0} {1}", detail, L("Lifetime key, you won't see this screen again."))
         end
         Paragraph(done.Card, done.Order(), detail)
@@ -2002,17 +2038,18 @@ function OpenWindow(opts)
             details.OnContinue()
         end
 
-        if details.Lifetime or not config.ShowPremiumPopup then
+        if details.Tier ~= "free" or not config.ShowPremiumPopup or Stats.checkpoints < config.UpsellFromKey then
             task.delay(1.1, Continue)
             return
         end
 
-        local upsell = Section(successColumns[1], L("Make this your last key"), "gem")
-        Paragraph(upsell.Card, upsell.Order(),
-            L("Free keys run out. Lifetime is {0}, paid once: no links, every script, forever.",
-                ("<font color=\"%s\">%s</font>"):format(Hex(Theme.Text), config.LifetimePrice .. (Sale and " (" .. Sale.Code .. " " .. Sale.Label .. ")" or ""))))
+        local upsell = Section(successColumns[1], L("Make this your last key"), "gem", Theme.Accent)
+        Paragraph(upsell.Card, upsell.Order(), L("{0} {1}",
+            L("That was free key number {0}.", ("<font color=\"%s\">%d</font>"):format(Hex(Theme.Text), Stats.checkpoints)),
+            L("Lifetime is {0} once, with no more links.",
+                ("<font color=\"%s\">%s</font>"):format(Hex(Theme.Text), config.LifetimePrice .. (Sale and " (" .. Sale.Code .. " " .. Sale.Label .. ")" or "")))))
         local buttons = ButtonRow(upsell.Card, upsell.Order())
-        local buy = Button(buttons, { Text = L("Go keyless"), Order = 1, Size = UDim2.fromScale(0, 1), Primary = true })
+        local buy = Button(buttons, { Text = L("Get Lifetime"), Order = 1, Size = UDim2.fromScale(0, 1), Solid = true })
         local skip = Button(buttons, { Text = L("Continue"), Order = 2, Size = UDim2.fromScale(0, 1) })
         local track = New("Frame", {
             Bg = "Element",
@@ -2084,12 +2121,12 @@ function OpenWindow(opts)
                 return
             end
             SaveKey(key)
-            local isLifetime = IsLifetimeKey(key, result.expiresAt, result.neverExpires)
-            if NoteKeyInUse(key) and not isLifetime then CountCheckpoint() end
+            local tier = KeyTier(key, result)
+            if NoteKeyInUse(key) and tier == "free" then CountCheckpoint() end
             task.wait(0.35)
             if Window ~= controller then return end
             controller.ShowSuccess({
-                Lifetime = isLifetime,
+                Tier = tier,
                 ExpiresAt = result.expiresAt,
                 OnContinue = function() StartScript(key, result.sdk, result) end,
             })
@@ -2144,13 +2181,13 @@ function OpenWindow(opts)
     if opts.Status then SetStatus(opts.Status[1], opts.Status[2]) end
 
     if IsChristmas and not IsPhone then
-        local snow = New("Frame", { Name = "Snow", Size = Dim2(1, 0, 1, 0), ClipsDescendants = true, ZIndex = 8 }, root)
+        local snow = New("Frame", { Name = "Snow", Size = Dim2(1, 0, 1, 0), ClipsDescendants = true, ZIndex = 0 }, content)
         snow:SetAttribute("NoFade", true)
         local rng = Random.new()
         local flakes = {}
-        for _ = 1, 40 do
+        for _ = 1, 28 do
             local size = rng:NextInteger(2, 5)
-            local frame = New("Frame", { Size = Offset(size, size), Radius = FULL, ZIndex = 8 }, snow)
+            local frame = New("Frame", { Size = Offset(size, size), Radius = FULL }, snow)
             frame.BackgroundColor3 = Color3.new(1, 1, 1)
             frame.BackgroundTransparency = 1
             table.insert(flakes, {
@@ -2287,13 +2324,14 @@ for _, key in candidates do
     if result.ok then
         State.accepted = true
         if not isSaved then SaveKey(key) end
-        local isLifetime = IsLifetimeKey(key, result.expiresAt, result.neverExpires)
-        if NoteKeyInUse(key) and not isSaved and not isLifetime then CountCheckpoint() end
+        local tier = KeyTier(key, result)
+        if NoteKeyInUse(key) and not isSaved and tier == "free" then CountCheckpoint() end
         if not Silent then
             Notify(isSaved and L("Welcome back. Starting {0}.", GameName) or L("Key accepted. Starting {0}.", GameName), "success", 4)
         end
-        if config.ShowPremiumPopup and not isLifetime and not Silent then
-            Notify(L("Skip keys: Lifetime is {0} once at {1}", config.LifetimePrice .. (Sale and " (" .. Sale.Code .. " " .. Sale.Label .. ")" or ""), "nobulem.com"), "info", 6)
+        local left = result.expiresAt and result.expiresAt - os.time()
+        if config.ShowPremiumPopup and tier == "free" and left and left < config.ExpiryNudgeSeconds and not Silent then
+            Notify(L("Your key runs out in {0}. Lifetime is {1} once at {2}", FormatDuration(left), config.LifetimePrice .. (Sale and " (" .. Sale.Code .. " " .. Sale.Label .. ")" or ""), "nobulem.com"), "info", 7)
         end
         StartScript(key, result.sdk, result)
         return

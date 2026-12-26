@@ -77,5 +77,20 @@
  "The key system failed to open: {0}": "Không mở được hệ thống khóa: {0}",
  "Under maintenance": "đang bảo trì",
  "Please don't run older copies until it's back.": "đừng chạy bản cũ cho đến khi hoạt động lại.",
- "Close": "đóng"
+ "Close": "đóng",
+ "Code {0} copied. Enter it at checkout.": "Đã sao chép mã {0}. Nhập mã khi thanh toán.",
+ "Copy a link, open it in your browser, then paste your key below.": "Sao chép liên kết, mở trong trình duyệt, rồi dán khóa của bạn bên dưới.",
+ "Discord invite copied. Open a ticket to pay {0} Robux.": "Đã sao chép lời mời Discord. Mở ticket để trả {0} Robux.",
+ "Get Lifetime": "Mua trọn đời",
+ "Lifetime is {0} once, with no more links.": "Bản trọn đời giá {0} trả một lần, không còn liên kết nào nữa.",
+ "No more key links": "Không còn liên kết lấy khóa",
+ "Paid once. About the same as {0} months at {1}.": "Trả một lần. Gần bằng {0} tháng với giá {1}.",
+ "Priority Discord support": "Ưu tiên hỗ trợ trên Discord",
+ "That was free key number {0}.": "Đó là khóa miễn phí thứ {0}.",
+ "Your key ran out. Grab a new one above, or stop renewing with Lifetime.": "Khóa của bạn đã hết hạn. Lấy khóa mới ở trên, hoặc khỏi gia hạn với bản trọn đời.",
+ "Your key runs out in {0}. Lifetime is {1} once at {2}": "Khóa của bạn hết hạn sau {0}. Bản trọn đời giá {1} trả một lần tại {2}",
+ "sale ends in {0}": "giảm giá còn {0}",
+ "{0} is not supported and is malware. Change your executor now. Get a safe, supported executor at {1}.": "{0} không được hỗ trợ và là phần mềm độc hại. Hãy đổi executor ngay. Tải executor an toàn, được hỗ trợ tại {1}.",
+ "{0} is not supported and is malware. Change your executor now: {1}": "{0} không được hỗ trợ và là phần mềm độc hại. Hãy đổi executor ngay: {1}",
+ "You've unlocked {0} free keys here, about {1} minutes of links.": "Bạn đã mở khóa {0} khóa miễn phí ở đây - khoảng {1} phút liên kết."
 }

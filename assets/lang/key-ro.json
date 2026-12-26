@@ -77,5 +77,20 @@
  "The key system failed to open: {0}": "Sistemul de chei nu s-a deschis: {0}",
  "Under maintenance": "în mentenanță",
  "Please don't run older copies until it's back.": "nu folosi copii vechi până revine.",
- "Close": "închide"
+ "Close": "închide",
+ "Code {0} copied. Enter it at checkout.": "Codul {0} a fost copiat. Introdu-l la plată.",
+ "Copy a link, open it in your browser, then paste your key below.": "Copiază un link, deschide-l în browser, apoi lipește cheia mai jos.",
+ "Discord invite copied. Open a ticket to pay {0} Robux.": "Invitație Discord copiată. Deschide un tichet ca să plătești {0} Robux.",
+ "Get Lifetime": "Ia Lifetime",
+ "Lifetime is {0} once, with no more links.": "Lifetime costă {0} o singură dată, fără alte linkuri.",
+ "No more key links": "Fără alte linkuri de chei",
+ "Paid once. About the same as {0} months at {1}.": "Plătești o dată. Cam cât {0} luni la {1}.",
+ "Priority Discord support": "Suport Discord prioritar",
+ "That was free key number {0}.": "Asta a fost cheia gratuită numărul {0}.",
+ "Your key ran out. Grab a new one above, or stop renewing with Lifetime.": "Cheia ta a expirat. Ia una nouă mai sus sau scapă de reînnoiri cu Lifetime.",
+ "Your key runs out in {0}. Lifetime is {1} once at {2}": "Cheia ta expiră în {0}. Lifetime costă {1} o singură dată la {2}",
+ "sale ends in {0}": "oferta se termină în {0}",
+ "{0} is not supported and is malware. Change your executor now. Get a safe, supported executor at {1}.": "{0} nu este suportat și este malware. Schimbă executorul acum. Ia un executor sigur și suportat la {1}.",
+ "{0} is not supported and is malware. Change your executor now: {1}": "{0} nu este suportat și este malware. Schimbă executorul acum: {1}",
+ "You've unlocked {0} free keys here, about {1} minutes of links.": "Ai deblocat {0} chei gratuite aici - aproximativ {1} minute de linkuri."
 }

@@ -77,5 +77,20 @@
  "The key system failed to open: {0}": "キーシステムを開けませんでした: {0}",
  "Under maintenance": "メンテナンス中",
  "Please don't run older copies until it's back.": "再開まで古いコピーを実行しないでください。",
- "Close": "閉じる"
+ "Close": "閉じる",
+ "Code {0} copied. Enter it at checkout.": "コード {0} をコピーしました。購入時に入力してください。",
+ "Copy a link, open it in your browser, then paste your key below.": "リンクをコピーしてブラウザで開き、下にキーを貼り付けてください。",
+ "Discord invite copied. Open a ticket to pay {0} Robux.": "Discord 招待リンクをコピーしました。{0} Robux で支払うにはチケットを開いてください。",
+ "Get Lifetime": "永久版を購入",
+ "Lifetime is {0} once, with no more links.": "永久版は {0} の買い切りで、リンクはもう不要です。",
+ "No more key links": "キーのリンクはもう不要",
+ "Paid once. About the same as {0} months at {1}.": "買い切り。{1} の月額 {0} か月分とほぼ同じです。",
+ "Priority Discord support": "Discord 優先サポート",
+ "That was free key number {0}.": "今回で {0} 個目の無料キーです。",
+ "Your key ran out. Grab a new one above, or stop renewing with Lifetime.": "キーの期限が切れました。上で新しいキーを取得するか、永久版で更新を不要にしましょう。",
+ "Your key runs out in {0}. Lifetime is {1} once at {2}": "キーはあと {0} で切れます。永久版は {1} の買い切りです: {2}",
+ "sale ends in {0}": "セール終了まで {0}",
+ "{0} is not supported and is malware. Change your executor now. Get a safe, supported executor at {1}.": "{0} はサポート外で、マルウェアです。今すぐ実行環境を変更してください。安全なサポート対象の実行環境は {1} で入手できます。",
+ "{0} is not supported and is malware. Change your executor now: {1}": "{0} はサポート外で、マルウェアです。今すぐ実行環境を変更してください: {1}",
+ "You've unlocked {0} free keys here, about {1} minutes of links.": "ここで {0} 件の無料キーを取得しました – 約 {1} 分分のリンクです。"
 }

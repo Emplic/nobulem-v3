@@ -77,5 +77,20 @@
  "The key system failed to open: {0}": "कुंजी सिस्टम नहीं खुला: {0}",
  "Under maintenance": "मेंटेनेंस जारी",
  "Please don't run older copies until it's back.": "वापस आने तक पुरानी कॉपी मत चलाओ।",
- "Close": "बंद करो"
+ "Close": "बंद करो",
+ "Code {0} copied. Enter it at checkout.": "कोड {0} कॉपी हो गया। इसे checkout पर डालो।",
+ "Copy a link, open it in your browser, then paste your key below.": "लिंक कॉपी करो, ब्राउज़र में खोलो, फिर अपनी कुंजी नीचे पेस्ट करो।",
+ "Discord invite copied. Open a ticket to pay {0} Robux.": "Discord इनवाइट कॉपी हो गया। {0} Robux देने के लिए टिकट खोलो।",
+ "Get Lifetime": "Lifetime लो",
+ "Lifetime is {0} once, with no more links.": "Lifetime सिर्फ एक बार {0} का है, फिर कोई लिंक नहीं।",
+ "No more key links": "अब कोई कुंजी लिंक नहीं",
+ "Paid once. About the same as {0} months at {1}.": "एक बार भुगतान। {1} वाले {0} महीनों के लगभग बराबर।",
+ "Priority Discord support": "प्राथमिकता Discord सपोर्ट",
+ "That was free key number {0}.": "यह फ्री कुंजी नंबर {0} थी।",
+ "Your key ran out. Grab a new one above, or stop renewing with Lifetime.": "आपकी कुंजी खत्म हो गई। ऊपर से नई लो, या Lifetime लेकर रिन्यू करना बंद करो।",
+ "Your key runs out in {0}. Lifetime is {1} once at {2}": "आपकी कुंजी {0} में खत्म होगी। Lifetime एक बार {1} का है, {2} पर",
+ "sale ends in {0}": "सेल {0} में खत्म",
+ "{0} is not supported and is malware. Change your executor now. Get a safe, supported executor at {1}.": "{0} सपोर्टेड नहीं है और यह मैलवेयर है। अपना executor अभी बदलो। सुरक्षित, सपोर्टेड executor {1} से लो।",
+ "{0} is not supported and is malware. Change your executor now: {1}": "{0} सपोर्टेड नहीं है और यह मैलवेयर है। अपना executor अभी बदलो: {1}",
+ "You've unlocked {0} free keys here, about {1} minutes of links.": "आपने यहाँ {0} फ्री कुंजियाँ अनलॉक की हैं – लगभग {1} मिनट के लिंक।"
 }

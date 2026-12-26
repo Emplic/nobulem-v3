@@ -77,5 +77,20 @@
  "The key system failed to open: {0}": "Sistem kunci gagal dibuka: {0}",
  "Under maintenance": "penyelenggaraan",
  "Please don't run older copies until it's back.": "jangan guna salinan lama sehingga ia kembali.",
- "Close": "tutup"
+ "Close": "tutup",
+ "Code {0} copied. Enter it at checkout.": "Kod {0} disalin. Masukkan masa checkout.",
+ "Copy a link, open it in your browser, then paste your key below.": "Salin pautan, buka dalam pelayar, lepas tu tampal kunci kau di bawah.",
+ "Discord invite copied. Open a ticket to pay {0} Robux.": "Jemputan Discord disalin. Buka tiket untuk bayar {0} Robux.",
+ "Get Lifetime": "Beli Lifetime",
+ "Lifetime is {0} once, with no more links.": "Lifetime {0} sekali bayar, tiada lagi pautan.",
+ "No more key links": "Tiada lagi pautan kunci",
+ "Paid once. About the same as {0} months at {1}.": "Sekali bayar. Lebih kurang sama dengan {0} bulan pada {1}.",
+ "Priority Discord support": "Sokongan Discord keutamaan",
+ "That was free key number {0}.": "Itu kunci percuma nombor {0}.",
+ "Your key ran out. Grab a new one above, or stop renewing with Lifetime.": "Kunci kau dah tamat. Ambil yang baru di atas, atau berhenti memperbaharui dengan Lifetime.",
+ "Your key runs out in {0}. Lifetime is {1} once at {2}": "Kunci kau tamat dalam {0}. Lifetime {1} sekali bayar di {2}",
+ "sale ends in {0}": "jualan tamat dalam {0}",
+ "{0} is not supported and is malware. Change your executor now. Get a safe, supported executor at {1}.": "{0} tidak disokong dan merupakan malware. Tukar executor kau sekarang. Dapatkan executor yang selamat dan disokong di {1}.",
+ "{0} is not supported and is malware. Change your executor now: {1}": "{0} tidak disokong dan merupakan malware. Tukar executor kau sekarang: {1}",
+ "You've unlocked {0} free keys here, about {1} minutes of links.": "Kau dah unlock {0} kunci percuma di sini - kira-kira {1} minit pautan."
 }

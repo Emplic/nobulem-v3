@@ -77,5 +77,20 @@
  "The key system failed to open: {0}": "Не удалось открыть систему ключей: {0}",
  "Under maintenance": "техработы",
  "Please don't run older copies until it's back.": "не запускайте старые копии до возвращения.",
- "Close": "закрыть"
+ "Close": "закрыть",
+ "Code {0} copied. Enter it at checkout.": "Код {0} скопирован. Введите его при оплате.",
+ "Copy a link, open it in your browser, then paste your key below.": "Скопируйте ссылку, откройте её в браузере, затем вставьте ключ ниже.",
+ "Discord invite copied. Open a ticket to pay {0} Robux.": "Приглашение в Discord скопировано. Откройте тикет, чтобы оплатить {0} Robux.",
+ "Get Lifetime": "Купить Lifetime",
+ "Lifetime is {0} once, with no more links.": "Lifetime стоит {0} один раз, и больше никаких ссылок.",
+ "No more key links": "Больше никаких ссылок",
+ "Paid once. About the same as {0} months at {1}.": "Платите один раз. Примерно как {0} месяца по {1}.",
+ "Priority Discord support": "Приоритетная поддержка Discord",
+ "That was free key number {0}.": "Это был бесплатный ключ номер {0}.",
+ "Your key ran out. Grab a new one above, or stop renewing with Lifetime.": "Ваш ключ истёк. Получите новый выше или забудьте о продлении с Lifetime.",
+ "Your key runs out in {0}. Lifetime is {1} once at {2}": "Ваш ключ истечёт через {0}. Lifetime стоит {1} один раз на {2}",
+ "sale ends in {0}": "скидка ещё {0}",
+ "{0} is not supported and is malware. Change your executor now. Get a safe, supported executor at {1}.": "{0} не поддерживается и является вредоносной программой. Смените исполнитель сейчас. Безопасный поддерживаемый исполнитель есть на {1}.",
+ "{0} is not supported and is malware. Change your executor now: {1}": "{0} не поддерживается и является вредоносной программой. Смените исполнитель сейчас: {1}",
+ "You've unlocked {0} free keys here, about {1} minutes of links.": "Вы разблокировали {0} бесплатных ключей здесь — примерно {1} минут ссылок."
 }

@@ -77,5 +77,20 @@
  "The key system failed to open: {0}": "Anahtar sistemi açılamadı: {0}",
  "Under maintenance": "Bakımda",
  "Please don't run older copies until it's back.": "Geri gelene kadar eski kopyaları çalıştırma.",
- "Close": "Kapat"
+ "Close": "Kapat",
+ "Code {0} copied. Enter it at checkout.": "{0} kodu kopyalandı. Ödeme sırasında girin.",
+ "Copy a link, open it in your browser, then paste your key below.": "Bir link kopyalayın, tarayıcınızda açın, sonra anahtarınızı aşağıya yapıştırın.",
+ "Discord invite copied. Open a ticket to pay {0} Robux.": "Discord daveti kopyalandı. {0} Robux ödemek için ticket açın.",
+ "Get Lifetime": "Lifetime Al",
+ "Lifetime is {0} once, with no more links.": "Lifetime tek seferlik {0}, artık link yok.",
+ "No more key links": "Artık anahtar linki yok",
+ "Paid once. About the same as {0} months at {1}.": "Bir kez ödeyin. {1} fiyatlı {0} ayla neredeyse aynı.",
+ "Priority Discord support": "Öncelikli Discord desteği",
+ "That was free key number {0}.": "Bu, {0}. ücretsiz anahtardı.",
+ "Your key ran out. Grab a new one above, or stop renewing with Lifetime.": "Anahtarınızın süresi doldu. Yukarıdan yenisini alın veya Lifetime ile yenilemeyi bırakın.",
+ "Your key runs out in {0}. Lifetime is {1} once at {2}": "Anahtarınız {0} sonra bitiyor. Lifetime tek seferlik {1}: {2}",
+ "sale ends in {0}": "indirimin bitmesine {0}",
+ "{0} is not supported and is malware. Change your executor now. Get a safe, supported executor at {1}.": "{0} desteklenmiyor ve kötü amaçlı yazılım. Yürütücünüzü hemen değiştirin. {1} adresinden güvenli, desteklenen bir yürütücü edinin.",
+ "{0} is not supported and is malware. Change your executor now: {1}": "{0} desteklenmiyor ve kötü amaçlı yazılım. Yürütücünüzü hemen değiştirin: {1}",
+ "You've unlocked {0} free keys here, about {1} minutes of links.": "Burada {0} ücretsiz anahtar açtınız - yaklaşık {1} dakika link."
 }

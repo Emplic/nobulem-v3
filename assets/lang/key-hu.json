@@ -77,5 +77,20 @@
  "The key system failed to open: {0}": "A kulcsrendszer nem nyílt meg: {0}",
  "Under maintenance": "karbantartás",
  "Please don't run older copies until it's back.": "addig ne futtass régebbi másolatot.",
- "Close": "bezárás"
+ "Close": "bezárás",
+ "Code {0} copied. Enter it at checkout.": "A(z) {0} kód másolva. Add meg fizetéskor.",
+ "Copy a link, open it in your browser, then paste your key below.": "Másolj ki egy linket, nyisd meg a böngészőben, majd illeszd be lent a kulcsod.",
+ "Discord invite copied. Open a ticket to pay {0} Robux.": "Discord meghívó másolva. Nyiss egy ticketet, ha {0} Robuxszal fizetnél.",
+ "Get Lifetime": "Lifetime vétel",
+ "Lifetime is {0} once, with no more links.": "A Lifetime egyszeri {0}, és nincs több link.",
+ "No more key links": "Nincs több kulcslink",
+ "Paid once. About the same as {0} months at {1}.": "Egyszeri fizetés. Kb. {0} hónap ára, ha havi {1}.",
+ "Priority Discord support": "Elsőbbségi Discord támogatás",
+ "That was free key number {0}.": "Ez volt a(z) {0}. ingyenes kulcs.",
+ "Your key ran out. Grab a new one above, or stop renewing with Lifetime.": "A kulcsod lejárt. Szerezz újat fent, vagy felejtsd el a megújítást a Lifetime-mal.",
+ "Your key runs out in {0}. Lifetime is {1} once at {2}": "A kulcsod lejár {0} múlva. A Lifetime egyszeri {1} itt: {2}",
+ "sale ends in {0}": "akció vége: {0}",
+ "{0} is not supported and is malware. Change your executor now. Get a safe, supported executor at {1}.": "{0} nem támogatott, és kártevő. Válts executort most. Biztonságos, támogatott executort itt találsz: {1}.",
+ "{0} is not supported and is malware. Change your executor now: {1}": "{0} nem támogatott, és kártevő. Válts executort most: {1}",
+ "You've unlocked {0} free keys here, about {1} minutes of links.": "Feloldottál {0} ingyenes kulcsot itt – körülbelül {1} perc link."
 }

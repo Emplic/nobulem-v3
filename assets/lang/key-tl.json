@@ -77,5 +77,20 @@
  "The key system failed to open: {0}": "Hindi nabuksan ang key system: {0}",
  "Under maintenance": "naka-maintenance",
  "Please don't run older copies until it's back.": "huwag gumamit ng lumang kopya muna.",
- "Close": "isara"
+ "Close": "isara",
+ "Code {0} copied. Enter it at checkout.": "Nakopya na ang code na {0}. Ilagay ito sa checkout.",
+ "Copy a link, open it in your browser, then paste your key below.": "Kopyahin ang link, buksan sa browser, tapos i-paste ang key mo sa baba.",
+ "Discord invite copied. Open a ticket to pay {0} Robux.": "Nakopya na ang Discord invite. Magbukas ng ticket para magbayad ng {0} Robux.",
+ "Get Lifetime": "Bilhin Lifetime",
+ "Lifetime is {0} once, with no more links.": "{0} ang Lifetime, isang bayad lang at wala nang mga link.",
+ "No more key links": "Wala nang key link",
+ "Paid once. About the same as {0} months at {1}.": "Isang bayad lang. Halos kapareho ng {0} buwan sa {1}.",
+ "Priority Discord support": "Priority na Discord support",
+ "That was free key number {0}.": "Pang-{0} na libreng key mo na iyon.",
+ "Your key ran out. Grab a new one above, or stop renewing with Lifetime.": "Ubos na ang key mo. Kumuha ng bago sa taas, o tigilan na ang pag-renew gamit ang Lifetime.",
+ "Your key runs out in {0}. Lifetime is {1} once at {2}": "Mauubos ang key mo sa loob ng {0}. {1} ang Lifetime, isang bayad lang sa {2}",
+ "sale ends in {0}": "{0} na lang ang sale",
+ "{0} is not supported and is malware. Change your executor now. Get a safe, supported executor at {1}.": "Hindi suportado ang {0} at malware ito. Palitan ang executor mo ngayon. Kumuha ng ligtas at suportadong executor sa {1}.",
+ "{0} is not supported and is malware. Change your executor now: {1}": "Hindi suportado ang {0} at malware ito. Palitan ang executor mo ngayon: {1}",
+ "You've unlocked {0} free keys here, about {1} minutes of links.": "Nakabukas ka ng {0} libreng key dito - mga {1} minuto ng mga link."
 }

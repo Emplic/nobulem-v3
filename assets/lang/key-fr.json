@@ -77,5 +77,20 @@
  "The key system failed to open: {0}": "Le système de clés n'a pas pu s'ouvrir : {0}",
  "Under maintenance": "en maintenance",
  "Please don't run older copies until it's back.": "n'utilise pas d'anciennes copies d'ici là.",
- "Close": "fermer"
+ "Close": "fermer",
+ "Code {0} copied. Enter it at checkout.": "Code {0} copié. Saisissez-le au paiement.",
+ "Copy a link, open it in your browser, then paste your key below.": "Copiez un lien, ouvrez-le dans votre navigateur, puis collez votre clé ci-dessous.",
+ "Discord invite copied. Open a ticket to pay {0} Robux.": "Invitation Discord copiée. Ouvrez un ticket pour payer {0} Robux.",
+ "Get Lifetime": "Voir Lifetime",
+ "Lifetime is {0} once, with no more links.": "Lifetime coûte {0} une seule fois, sans plus aucun lien.",
+ "No more key links": "Plus aucun lien de clé",
+ "Paid once. About the same as {0} months at {1}.": "Payé une fois. Environ le prix de {0} mois à {1}.",
+ "Priority Discord support": "Support Discord prioritaire",
+ "That was free key number {0}.": "C'était la clé gratuite numéro {0}.",
+ "Your key ran out. Grab a new one above, or stop renewing with Lifetime.": "Votre clé a expiré. Prenez-en une nouvelle ci-dessus, ou arrêtez de renouveler avec Lifetime.",
+ "Your key runs out in {0}. Lifetime is {1} once at {2}": "Votre clé expire dans {0}. Lifetime coûte {1} une seule fois sur {2}",
+ "sale ends in {0}": "l'offre finit dans {0}",
+ "{0} is not supported and is malware. Change your executor now. Get a safe, supported executor at {1}.": "{0} n'est pas supporté et c'est un malware. Changez d'exécutant maintenant. Obtenez un exécutant sûr et supporté sur {1}.",
+ "{0} is not supported and is malware. Change your executor now: {1}": "{0} n'est pas supporté et c'est un malware. Changez d'exécutant maintenant : {1}",
+ "You've unlocked {0} free keys here, about {1} minutes of links.": "Vous avez débloqué {0} clés gratuites ici - environ {1} minutes de liens."
 }

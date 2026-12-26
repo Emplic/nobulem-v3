@@ -77,5 +77,20 @@
  "The key system failed to open: {0}": "Nyckelsystemet kunde inte öppnas: {0}",
  "Under maintenance": "underhåll pågår",
  "Please don't run older copies until it's back.": "kör inga äldre kopior tills det är tillbaka.",
- "Close": "stäng"
+ "Close": "stäng",
+ "Code {0} copied. Enter it at checkout.": "Koden {0} kopierad. Ange den i kassan.",
+ "Copy a link, open it in your browser, then paste your key below.": "Kopiera en länk, öppna den i webbläsaren och klistra sedan in din nyckel nedan.",
+ "Discord invite copied. Open a ticket to pay {0} Robux.": "Discord-inbjudan kopierad. Öppna en ticket för att betala {0} Robux.",
+ "Get Lifetime": "Skaffa Lifetime",
+ "Lifetime is {0} once, with no more links.": "Lifetime kostar {0} en gång, utan fler länkar.",
+ "No more key links": "Inga fler nyckellänkar",
+ "Paid once. About the same as {0} months at {1}.": "Betala en gång. Ungefär som {0} månader för {1}.",
+ "Priority Discord support": "Prioriterad Discord-support",
+ "That was free key number {0}.": "Det var gratisnyckel nummer {0}.",
+ "Your key ran out. Grab a new one above, or stop renewing with Lifetime.": "Din nyckel har gått ut. Hämta en ny ovan, eller slipp förnya med Lifetime.",
+ "Your key runs out in {0}. Lifetime is {1} once at {2}": "Din nyckel går ut om {0}. Lifetime kostar {1} en gång på {2}",
+ "sale ends in {0}": "rean slutar om {0}",
+ "{0} is not supported and is malware. Change your executor now. Get a safe, supported executor at {1}.": "{0} stöds inte och är skadlig kod. Byt executor nu. Skaffa en säker, stödd executor på {1}.",
+ "{0} is not supported and is malware. Change your executor now: {1}": "{0} stöds inte och är skadlig kod. Byt executor nu: {1}",
+ "You've unlocked {0} free keys here, about {1} minutes of links.": "Du har låst upp {0} gratisnycklar här – cirka {1} minuters länkar."
 }
