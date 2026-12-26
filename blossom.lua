@@ -2009,7 +2009,8 @@ local function buildDropdown(win, parent, options)
 	local stroke = new("UIStroke", { ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Thickness = 1 }, input)
 	bind(stroke, "Color", function() return dropdown.Open and Current.Accent or Current.Outline end)
 	local value = label(input, { Raw = options.Raw, Split = options.Multi and ", " or nil, Fg = "InactiveText", TextSize = 13, X = 7, RowH = Metrics.InputH - 2, Right = 28, Truncate = Enum.TextTruncate.AtEnd })
-	makeIcon(input, "layout", 14, "InactiveText", "Element", { AnchorPoint = Vec2(1, 0), Position = Dim2(1, -5, 0, 5) })
+	local arrowColor = function() return dropdown.Open and Current.Accent or Current.InactiveText end
+	local arrow = makeIcon(input, lucideData("chevron-down") and "lucide:chevron-down" or "layout", 14, arrowColor, "Element", { AnchorPoint = Vec2(1, 0), Position = Dim2(1, -5, 0, 5) })
 
 	local panel = new("TextButton", { Bg = "Background", BackgroundTransparency = 1, Radius = Metrics.Radius, Visible = false, Size = Offset(10, 0) }, win.Dropdowns)
 	local panelStroke = new("UIStroke", { ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Thickness = 1, Transparency = 1 }, panel)
@@ -2191,6 +2192,8 @@ local function buildDropdown(win, parent, options)
 		if open == dropdown.Open then return end
 		dropdown.Open = open
 		refresh(stroke)
+		arrow.Update()
+		animate(arrow.Root, "Rotation", open and 180 or 0, "Smooth")
 		local width = input.AbsoluteSize.X
 		if open then
 			if win.OpenDropdown and win.OpenDropdown ~= dropdown then win.OpenDropdown:Toggle(false) end
@@ -2525,6 +2528,7 @@ end
 
 function Window:_fitTabList()
 	self.TabList.CanvasSize = Offset(0, math.ceil(self.SidebarY + Metrics.TabH / 2 + Metrics.Gap - self.TabListTop))
+	self:_layoutSidebar()
 end
 
 function Window:Category(name)
@@ -2548,7 +2552,8 @@ function Window:Tab(options)
 	local color = function() return (isActive() or hovering) and Current.Text or Current.InactiveText end
 	local hole = function() return isActive() and Current.Inline or Current.Background end
 	tab.IconName = pickIcon(options.Icon) or "cube"
-	tab.Icon = makeIcon(button, tab.IconName, 16, color, hole, { Position = Offset(6, 6) })
+	local iconColor = function() return isActive() and Current.Accent or color() end
+	tab.Icon = makeIcon(button, tab.IconName, 16, iconColor, hole, { Position = Offset(6, 6) })
 	tab.Label = label(button, { Text = options.Name, X = 33, TextSize = 13, RowH = Metrics.TabH, Fg = color, Right = 6, Truncate = Enum.TextTruncate.AtEnd })
 	tab.LabelY = tab.Label.Position.Y.Offset
 
@@ -2954,6 +2959,7 @@ function Window:_overControl(point)
 	if self.OpenDropdown and inside(self.OpenDropdown.Panel, point) then return true end
 	if self.ActivePopup and inside(self.ActivePopup.Frame, point) then return true end
 	if inside(self.SearchButton, point) then return true end
+	if self.ProfileStrip.Visible and inside(self.ProfileButton, point) then return true end
 	for _, handle in self.ResizeHandles do
 		if inside(handle, point) then return true end
 	end
@@ -4156,7 +4162,7 @@ function Window:_buildMarketplace(job, refreshLocal)
 	local shown, current = {}, nil
 	local mineShown, mineSelected = {}, nil
 
-	local browse = market:Section({ Name = "Browse", Icon = "cube", Side = 1 })
+	local browse = market:Section({ Name = "Browse", Icon = "compass", Side = 1 })
 	browse:Dropdown({ Name = "Sort", Options = { "Popular", "Newest", "Most Liked" }, Default = "Popular", NoSave = true, Callback = function(value)
 		sort = sortNames[value] or "popular"
 		job(function() self._marketSearch(false) end)
@@ -4174,7 +4180,7 @@ function Window:_buildMarketplace(job, refreshLocal)
 		job(function() self._marketSearch(false) end)
 	end })
 
-	local selected = market:Section({ Name = "Selected", Icon = "cube", Side = 2 })
+	local selected = market:Section({ Name = "Selected", Icon = "package", Side = 2 })
 	local titleLabel = selected:Label({ Name = "Pick a config", Raw = "cached" })
 	local authorLabel = selected:Label({ Name = " ", Raw = true })
 	local statsLabel = selected:Label({ Name = " " })
@@ -4253,7 +4259,7 @@ function Window:_buildMarketplace(job, refreshLocal)
 		end)
 	end })
 
-	local publish = market:Section({ Name = "Publish", Icon = "cube", Side = 2 })
+	local publish = market:Section({ Name = "Publish", Icon = "upload", Side = 2 })
 	local titleBox = publish:Textbox({ Placeholder = "Title", NoSave = true })
 	local descBox = publish:Textbox({ Placeholder = "Description", NoSave = true })
 	local authorBox = publish:Textbox({ Placeholder = "Author name (optional)", NoSave = true })
@@ -4510,7 +4516,7 @@ function Window:_performanceSettings(tab)
 		local ok = pcall(function() runService:Set3dRenderingEnabled(not value) end)
 		if ok then hidden = value end
 	end
-	local section = tab:Section({ Name = "Performance", Icon = "cube", Side = 2 })
+	local section = tab:Section({ Name = "Performance", Icon = "gauge", Side = 2 })
 	if canCap then
 		section:Toggle({ Name = "Set FPS Cap", Default = false, Flag = "BlossomFpsCapOn", Callback = function(value)
 			capOn = value == true
@@ -4538,7 +4544,7 @@ function Window:BuildSettings(tab)
 	local saved = readAutoload(self)
 	local autoloadOn, autoloadName = saved ~= nil, saved
 	local autoloadList
-	local profiles = tab:Section({ Name = "Profiles", Icon = "cube", Side = 1 })
+	local profiles = tab:Section({ Name = "Profiles", Icon = "folder", Side = 1 })
 	profiles:Label({ Name = "Configs" })
 	local listbox = profiles:Listbox({ Raw = true, Height = 177, Empty = "No configs yet", Options = self:ListConfigs(), Callback = function(value) selected = value end })
 	local nameBox = profiles:Textbox({ Placeholder = "Config name", NoSave = true })
@@ -4582,7 +4588,7 @@ function Window:BuildSettings(tab)
 	end })
 
 	local function storeAutoload() writeAutoload(self, autoloadOn and autoloadName or nil) end
-	local autoload = tab:Section({ Name = "Autoload", Icon = "cube", Side = 1 })
+	local autoload = tab:Section({ Name = "Autoload", Icon = "power", Side = 1 })
 	autoload:Toggle({ Name = "Load on start", Default = autoloadOn, NoSave = true, Callback = function(value)
 		autoloadOn = value
 		storeAutoload()
@@ -4595,7 +4601,7 @@ function Window:BuildSettings(tab)
 	if self:CloudAvailable() then
 		local cloudSelected
 		local cloudBusy = false
-		local cloud = tab:Section({ Name = "Cloud", Icon = "cube", Side = 1 })
+		local cloud = tab:Section({ Name = "Cloud", Icon = "cloud", Side = 1 })
 		local cloudList = cloud:Listbox({ Raw = true, Height = 121, Empty = "No cloud configs yet", Options = {}, Callback = function(value) cloudSelected = value end })
 		local cloudName = cloud:Textbox({ Placeholder = "Cloud config name", NoSave = true })
 		local function cloudJob(job)
@@ -4674,7 +4680,7 @@ function Window:BuildSettings(tab)
 			cloudJob(function() refreshCloud(false) end)
 		end })
 
-		local sharing = tab:Section({ Name = "Sharing", Icon = "cube", Side = 1 })
+		local sharing = tab:Section({ Name = "Sharing", Icon = "share-2", Side = 1 })
 		sharing:Button({ Name = "Copy Share Code", Callback = function()
 			local name = needSelected()
 			if not name then return end
@@ -4722,9 +4728,11 @@ function Window:BuildSettings(tab)
 		Translator.Configure(Translator.Language, value, true)
 	end })
 
-	local theming = tab:Section({ Name = "Theming", Icon = "cube", Side = 2 })
+	local theming = tab:Section({ Name = "Theming", Icon = "palette", Side = 2 })
 	theming:Dropdown({ Raw = true, Name = "Theme", Options = ThemeOrder, Default = self.ThemeName, MaxRows = 11, NoSave = true, Callback = function(value) self:ApplyTheme(value) end })
 	theming:Dropdown({ Name = "Casing", Options = Casings, Default = "Lower Case", NoSave = true, Callback = function(value) self:SetCasing(value) end })
+	theming:Toggle({ Name = "Window Glow", Default = self:GetLook("Glow"), NoSave = true, Callback = function(value) self:SetLook("Glow", value) end })
+	theming:Slider({ Name = "Glow Strength", Min = 10, Max = 100, Default = self:GetLook("GlowStrength"), Suffix = "%", NoSave = true, Callback = function(value) self:SetLook("GlowStrength", value) end })
 	theming:Divider()
 	for _, pair in ThemeKeys do
 		local key = pair[2]
@@ -4732,7 +4740,7 @@ function Window:BuildSettings(tab)
 		table.insert(self.ThemeRows, { Key = key, Color = color })
 	end
 
-	local menu = tab:Section({ Name = "Menu", Icon = "cube", Side = 2 })
+	local menu = tab:Section({ Name = "Menu", Icon = "sliders-horizontal", Side = 2 })
 	local menuBind = menu:Keybind({ Name = "Menu Key", Default = self.MenuKey, Flag = MenuKeyFlag })
 	menuBind.OnKeyChanged = function()
 		if menuBind.Key then
@@ -4746,6 +4754,8 @@ function Window:BuildSettings(tab)
 	menu:Toggle({ Name = "Watermark", Default = self.OverlayOn.Watermark, Flag = OverlayFlags.Watermark, Callback = function(value) self:_setOverlay("Watermark", value) end })
 	self.HotkeyToggle = menu:Toggle({ Name = "Hotkey List", Default = self.OverlayOn.Hotkeys, Flag = OverlayFlags.Hotkeys, Callback = function(value) self:_setOverlay("Hotkeys", value) end })
 	if self.Started then self:_showOverlays() end
+	menu:Toggle({ Name = "Profile Card", Default = self:GetLook("Profile"), NoSave = true, Callback = function(value) self:SetLook("Profile", value) end })
+	menu:Toggle({ Name = "Session Stats", Default = self:GetLook("Stats"), NoSave = true, Callback = function(value) self:SetLook("Stats", value) end })
 	menu:Toggle({ Name = "Snowfall", Default = self.SnowLayer ~= nil and self.SnowLayer.Visible, NoSave = true, Callback = function(value) self:SetSnow(value) end })
 	menu:Toggle({ Name = "Christmas Lights", Default = self.DecorLayer ~= nil and self.DecorLayer.Visible, NoSave = true, Callback = function(value) self:SetDecor(value) end })
 	menu:Toggle({ Name = "Silent Execute", Default = readSilent(), NoSave = true, Callback = writeSilent })
@@ -5903,21 +5913,6 @@ end
 function Window:_buildDecor(enabled)
 	local decor = new("Frame", { Name = "Decor", Size = Dim2(1, 0, 1, 0), ZIndex = 2, Visible = enabled }, self.Holder)
 	self.DecorLayer = decor
-	local drifts = {}
-	for index, side in { { X = 0, Offset = 12, Bumps = { 7, 15, 20, 14, 17, 9, 4 } }, { X = 1, Offset = -146, Bumps = { 4, 10, 16, 13, 21, 15, 7 } } } do
-		local clip = new("Frame", { Name = "SnowDrift", Position = Dim2(side.X, side.Offset, 0, -22), Size = Offset(134, 23), ClipsDescendants = true }, decor)
-		local drift = new("Frame", { Position = Offset(0, 23), Size = Dim2(1, 0, 1, 0) }, clip)
-		for layer, color in { Color3.fromRGB(255, 255, 255), Color3.fromRGB(198, 212, 236) } do
-			for bump, height in side.Bumps do
-				local lift = layer == 1 and height or height * 0.4
-				new("Frame", {
-					BackgroundColor3 = color, BackgroundTransparency = 0, AnchorPoint = Vec2(0.5, 0), Radius = FULL, ZIndex = layer,
-					Position = Offset(19 + (bump - 1) * 16, round(23 - lift)), Size = Offset(38, 38),
-				}, drift)
-			end
-		end
-		drifts[index] = drift
-	end
 	local unit, sag, wire = 96, 11, Color3.fromRGB(74, 74, 82)
 	local colors = { Color3.fromRGB(240, 70, 78), Color3.fromRGB(56, 186, 122), Color3.fromRGB(255, 201, 71), Color3.fromRGB(84, 148, 255) }
 	local lights = new("Frame", { Name = "Lights", AnchorPoint = Vec2(0.5, 0), Position = Dim2(0.5, 0, 1, 0), Size = Dim2(1, -8, 0, 26), ClipsDescendants = true }, decor)
@@ -5954,14 +5949,10 @@ function Window:_buildDecor(enabled)
 	end
 	layout()
 	table.insert(self.ResizeJobs, layout)
-	local clock, due, settled = 0, 0, 0
+	local clock, due = 0, 0
 	local function step(dt)
 		if not decor.Visible or not self.Holder.Visible then return end
 		clock += dt
-		if settled < 1 then
-			settled = math.min(settled + dt / 12, 1)
-			for _, drift in drifts do drift.Position = Offset(0, round(23 * (1 - settled) ^ 2)) end
-		end
 		if clock < due then return end
 		due = clock + 0.08
 		for _, bulb in bulbs do
@@ -6010,6 +6001,309 @@ function Window:_buildTouchButton()
 	self.MobileButton = button
 end
 
+do
+	local LookFile = "nobulem/look.json"
+	local ProfileFile = "nobulem/discord.json"
+	local AvatarFolder = "nobulem_assets/discord"
+	local StripH, StatsH, CardW, BarCount = 50, 58, 230, 26
+	local Started = os.clock()
+
+	local function readTable(path)
+		if not hasFileApi() then return nil end
+		local ok, data = pcall(function() return isfile(path) and HttpService:JSONDecode(readfile(path)) or nil end)
+		return ok and type(data) == "table" and data or nil
+	end
+
+	local function writeTable(path, data)
+		if not hasFileApi() then return end
+		pcall(function()
+			ensureFolder("nobulem")
+			writefile(path, HttpService:JSONEncode(data))
+		end)
+	end
+
+	local Look = { Glow = true, GlowStrength = 60, Profile = true, Stats = true }
+	for key, value in readTable(LookFile) or {} do
+		if type(Look[key]) == type(value) then Look[key] = value end
+	end
+	Look.GlowStrength = math.clamp(Look.GlowStrength, 0, 100)
+
+	function Window:GetLook(key)
+		return Look[key]
+	end
+
+	function Window:SetLook(key, value)
+		if type(Look[key]) ~= type(value) then return end
+		Look[key] = value
+		self:_applyGlow(true)
+		self:_layoutSidebar()
+		self.LookVersion = (self.LookVersion or 0) + 1
+		local version = self.LookVersion
+		task.delay(0.4, function()
+			if self.LookVersion == version then writeTable(LookFile, Look) end
+		end)
+	end
+
+	function Window:_buildGlow()
+		self.Glows = {}
+		if not ShadowsAvailable then return end
+		for _, style in { { Blur = 34, Spread = 4, Alpha = 0.62 }, { Blur = 12, Spread = 0, Alpha = 0.5 } } do
+			local shadow = Instance.new("UIShadow")
+			shadow.BlurRadius = UDim.new(0, style.Blur)
+			shadow.Spread = Offset(style.Spread, style.Spread)
+			bind(shadow, "Color", "Accent")
+			shadow.Parent = self.Root
+			table.insert(self.Glows, { Shadow = shadow, Alpha = style.Alpha })
+		end
+		self:_applyGlow(false)
+	end
+
+	function Window:_applyGlow(animated)
+		for _, glow in self.Glows or {} do
+			local alpha = Look.Glow and glow.Alpha * Look.GlowStrength / 60 or 0
+			place(glow.Shadow, "Transparency", 1 - math.min(alpha, 1), animated, "Soft")
+		end
+	end
+
+	local function keyText()
+		local env = typeof(getgenv) == "function" and getgenv() or {}
+		local info = env.NobulemKeyInfo
+		if type(info) ~= "table" then return nil end
+		if info.Lifetime then return "Lifetime" end
+		local expires = tonumber(info.ExpiresAt)
+		if not expires then return nil end
+		local left = floor(expires - os.time())
+		if left <= 0 then return "Expired" end
+		if left >= 86400 then return string.format("%dd %dh", left // 86400, left % 86400 // 3600) end
+		if left >= 3600 then return string.format("%dh %dm", left // 3600, left % 3600 // 60) end
+		return string.format("%dm %ds", left // 60, left % 60)
+	end
+
+	local function sessionText()
+		local seconds = floor(os.clock() - Started)
+		return string.format("%d:%02d:%02d", seconds // 3600, seconds % 3600 // 60, seconds % 60)
+	end
+
+	local function executorName()
+		if typeof(identifyexecutor) ~= "function" then return nil end
+		local ok, name = pcall(identifyexecutor)
+		return ok and type(name) == "string" and name ~= "" and name or nil
+	end
+
+	local function discordAvatar(url)
+		if type(url) ~= "string" or not hasFileApi() then return nil end
+		local tail = string.match(url, "^https://cdn%.discordapp%.com/([%w_/]+)%.png%?size=128$")
+		if not tail then return nil end
+		local path = AvatarFolder .. "/" .. string.gsub(tail, "/", "_") .. ".png"
+		local ok, cached = pcall(isfile, path)
+		if not (ok and cached) then
+			local fetched, body = pcall(function() return game:HttpGet(url) end)
+			if not fetched or type(body) ~= "string" or string.sub(body, 2, 4) ~= "PNG" then return nil end
+			ensureFolder(AvatarFolder)
+			if not pcall(writefile, path, body) then return nil end
+		end
+		return customAsset(path)
+	end
+
+	function Window:_setProfile(discord)
+		local player = Players.LocalPlayer
+		local profile = self.Profile
+		profile.Discord = discord
+		profile.Version += 1
+		local version = profile.Version
+		local name = discord and discord.name or player.DisplayName
+		local handle = "@" .. (discord and discord.username or player.Name)
+		for _, view in profile.Views do
+			setText(view.Name, name)
+			setText(view.Handle, handle)
+			view.Image.Image = ("rbxthumb://type=AvatarHeadShot&id=%d&w=150&h=150"):format(player.UserId)
+		end
+		profile.Sync()
+		if not discord then return end
+		task.spawn(function()
+			local asset = discordAvatar(discord.avatar)
+			if not asset or profile.Version ~= version or self.Screen.Parent == nil then return end
+			for _, view in profile.Views do view.Image.Image = asset end
+		end)
+	end
+
+	local function discordId(win)
+		local env = typeof(getgenv) == "function" and getgenv() or {}
+		for _, value in { win.DiscordId or false, env.NobulemDiscordId or false, env.LRM_LinkedDiscordID or false } do
+			if type(value) == "string" and #value <= 21 and string.match(value, "^%d%d%d%d%d%d%d%d%d%d%d%d%d%d%d+$") then return value end
+		end
+		return nil
+	end
+
+	local function validProfile(data, id)
+		return type(data) == "table" and data.id == id and type(data.username) == "string" and type(data.name) == "string" and data or nil
+	end
+
+	function Window:_loadDiscord(id, cached)
+		local ok, data = self:_cloud("GET", "/discord/user/" .. id)
+		if not ok or self.Screen.Parent == nil then return end
+		local found = validProfile(data.profile, id)
+		if not found then return end
+		if cached and cached.name == found.name and cached.username == found.username and cached.avatar == found.avatar then return end
+		writeTable(ProfileFile, found)
+		self:_setProfile(found)
+	end
+
+	local function avatar(parent, x, y, size, ring)
+		local holder = new("Frame", { Bg = ring and "Background" or "Element", Position = Offset(x, y), Size = Offset(size, size), Radius = FULL, Border = not ring and "Outline" or nil }, parent)
+		local inset = ring and 4 or 0
+		return new("ImageLabel", { Bg = "Element", Position = Offset(inset, inset), Size = Offset(size - inset * 2, size - inset * 2), Radius = FULL }, holder)
+	end
+
+	local function buildCard(win, profile)
+		local pad = Metrics.Pad
+		local frame, body = win:_popupFrame(CardW, 200)
+		local card = { Frame = frame, Fader = newFader(frame) }
+		local clip = new("Frame", { Size = Dim2(1, 0, 0, 50), ClipsDescendants = true }, body)
+		local banner = new("Frame", { Bg = "Accent", Size = Dim2(1, 0, 0, 62), Radius = Metrics.PopupRadius }, clip)
+		new("UIGradient", { Rotation = 24, Transparency = NumberSequence.new(0.1, 0.8) }, banner)
+		local image = avatar(body, pad, 24, 56, true)
+		local name = label(body, { Raw = true, TextSize = 16, Weight = Enum.FontWeight.Bold, X = pad + 2, Y = 84, RowH = 20, Right = pad, Truncate = Enum.TextTruncate.AtEnd })
+		local handle = label(body, { Raw = true, Fg = "InactiveText", TextSize = 12, X = pad + 2, Y = 103, Right = pad, Truncate = Enum.TextTruncate.AtEnd })
+		new("Frame", { Bg = "Outline", Position = Offset(pad, 127), Size = Dim2(1, -pad * 2, 0, 1) }, body)
+		local rows = {}
+		for _, title in { "Roblox", "Key", "Session", "Executor" } do
+			local row = new("Frame", { Size = Dim2(1, -pad * 2 - 4, 0, Metrics.Row) }, body)
+			label(row, { Fg = "InactiveText", Text = title, W = 70 })
+			local value = label(row, { Raw = true, X = 70, Truncate = Enum.TextTruncate.AtEnd })
+			value.TextXAlignment = Enum.TextXAlignment.Right
+			rows[title] = { Frame = row, Value = value }
+		end
+		table.insert(profile.Views, { Name = name, Handle = handle, Image = image })
+
+		function card.Tick()
+			setText(rows.Session.Value, sessionText())
+			setText(rows.Key.Value, keyText() or "")
+		end
+		function profile.Sync()
+			setText(rows.Roblox.Value, "@" .. Players.LocalPlayer.Name)
+			setText(rows.Executor.Value, executorName() or "")
+			card.Tick()
+			rows.Roblox.Frame.Visible = profile.Discord ~= nil
+			rows.Key.Frame.Visible = keyText() ~= nil
+			rows.Executor.Frame.Visible = executorName() ~= nil
+			local y = 136
+			for _, title in { "Roblox", "Key", "Session", "Executor" } do
+				local row = rows[title].Frame
+				if row.Visible then
+					row.Position = Offset(pad + 2, y)
+					y += Metrics.Row + 4
+				end
+			end
+			frame.Size = Offset(CardW, y + pad - 4)
+		end
+		profile.Card = card
+	end
+
+	function Window:_buildProfile()
+		local profile = { Views = {}, Version = 0 }
+		self.Profile = profile
+		local strip = new("Frame", { Name = "Profile", Position = Dim2(0, 0, 1, -StripH), Size = Dim2(1, 0, 0, StripH) }, self.Sidebar)
+		self.ProfileStrip = strip
+		new("Frame", { Bg = "Outline", Size = Dim2(1, 0, 0, 1) }, strip)
+		local button = new("TextButton", { Position = Offset(5, 6), Size = Dim2(1, -10, 1, -11), Radius = Metrics.PillRadius }, strip)
+		self.ProfileButton = button
+		local hovering = false
+		bind(button, "BackgroundColor3", "HoveredElement")
+		local image = avatar(button, 5, 5, 28)
+		local name = label(button, { Raw = true, TextSize = 13, X = 40, Y = 4, RowH = 16, Right = 3, Truncate = Enum.TextTruncate.AtEnd })
+		local handle = label(button, { Raw = true, Fg = "InactiveText", TextSize = 11, X = 40, Y = 19, RowH = 14, Right = 3, Truncate = Enum.TextTruncate.AtEnd })
+		table.insert(profile.Views, { Name = name, Handle = handle, Image = image })
+		local function paint()
+			animate(button, "BackgroundTransparency", hovering and 0.45 or 1, "Fast")
+		end
+		hoverable(button, function() hovering = true; paint() end, function() hovering = false; paint() end)
+		buildCard(self, profile)
+		button.MouseButton1Click:Connect(function()
+			profile.Sync()
+			local p = button.AbsolutePosition
+			self:_openPopup(profile.Card, button, Vec2(p.X, p.Y - profile.Card.Frame.Size.Y.Offset - 10))
+		end)
+		local id = discordId(self)
+		local cached = id and validProfile(readTable(ProfileFile), id)
+		self:_setProfile(cached)
+		if id and self:CloudAvailable() then task.spawn(function() self:_loadDiscord(id, cached) end) end
+		local clock = 0
+		local function step(dt)
+			clock += dt
+			if clock < 1 then return end
+			clock = 0
+			if self.ActivePopup == profile.Card then profile.Card.Tick() end
+		end
+		Jobs[step] = true
+		table.insert(self.Jobs, step)
+	end
+
+	function Window:_buildStats()
+		local card = new("Frame", { Name = "Stats", Bg = "Inline", Size = Offset(Metrics.TabW - 2, StatsH - 2), Radius = Metrics.PillRadius, Border = "Outline", Visible = false }, self.Sidebar)
+		self.StatsCard = card
+		local width = Metrics.TabW - 2
+		local fps = label(card, { Raw = true, TextSize = 11, X = 8, Y = 4, W = 52 })
+		local ping = label(card, { Raw = true, Fg = "InactiveText", TextSize = 11, X = 60, Y = 4, W = width - 68 })
+		ping.TextXAlignment = Enum.TextXAlignment.Right
+		local graph = new("Frame", { Position = Offset(8, 24), Size = Offset(BarCount * 4 - 1, 24) }, card)
+		local bars, values = {}, {}
+		for index = 1, BarCount do
+			values[index] = 0
+			bars[index] = new("Frame", {
+				Bg = "Accent", BackgroundTransparency = 0.75 - 0.75 * (index / BarCount) ^ 1.6, AnchorPoint = Vec2(0, 1),
+				Position = Dim2(0, (index - 1) * 4, 1, 0), Size = Offset(3, 2), Radius = 1,
+			}, graph)
+		end
+		local item
+		pcall(function() item = game:GetService("Stats").Network.ServerStatsItem["Data Ping"] end)
+		local frames, clock = 0, 0
+		local function step(dt)
+			frames += 1
+			clock += dt
+			if clock < 0.5 then return end
+			local rate = round(frames / clock)
+			frames, clock = 0, 0
+			table.remove(values, 1)
+			table.insert(values, rate)
+			if not card.Visible or not self.Holder.Visible then return end
+			local top = 30
+			for _, value in values do top = math.max(top, value) end
+			for index, bar in bars do bar.Size = Offset(3, math.max(2, round(values[index] / top * 24))) end
+			local ok, delay = pcall(function() return item:GetValue() end)
+			setText(fps, rate .. " fps")
+			setText(ping, ok and round(delay) .. " ms" or "")
+		end
+		setText(fps, "- fps")
+		Jobs[step] = true
+		table.insert(self.Jobs, step)
+	end
+
+	function Window:_layoutSidebar()
+		if not self.StatsCard then return end
+		local bottom = Look.Profile and StripH + 8 or Metrics.Pad
+		self.ProfileStrip.Visible = Look.Profile
+		bottom += Metrics.SearchH
+		self.SearchButton.Position = Dim2(0, Metrics.Pad + 1, 1, 1 - bottom)
+		local tabsEnd = self.SidebarY + Metrics.TabH / 2
+		local room = self.Height - bottom - Metrics.Gap * 2 - StatsH >= tabsEnd
+		self.StatsCard.Visible = Look.Stats and room
+		if self.StatsCard.Visible then
+			bottom += StatsH + Metrics.Gap
+			self.StatsCard.Position = Dim2(0, Metrics.Pad + 1, 1, 1 - bottom)
+		end
+		self.TabList.Size = Dim2(1, 0, 1, -(self.TabListTop + bottom + Metrics.Gap))
+	end
+
+	function Window:_buildLook()
+		self:_buildGlow()
+		self:_buildStats()
+		self:_buildProfile()
+		self:_layoutSidebar()
+		table.insert(self.ResizeJobs, function() self:_layoutSidebar() end)
+	end
+end
+
 local Blossom = { Themes = Themes, ThemeOrder = ThemeOrder, Metrics = Metrics, Fonts = Fonts, Current = Current, SeasonalTheme = SeasonalTheme }
 
 local LastWindow
@@ -6032,7 +6326,7 @@ function Blossom.new(options)
 		Title = options.Title or "Blossom", Tabs = {}, Sections = {}, Columns = {}, Index = {}, Binds = {}, Colors = {}, Flags = {},
 		ThemeRows = {}, HotkeyEntries = {}, HotkeyOrder = {}, WheelBlockers = setmetatable({}, { __mode = "k" }), NotifyStack = {}, Connections = {}, Jobs = {}, Moved = {}, PendingThemeKeys = {}, FlagOwners = {},
 		ThemeClock = 0, SidebarY = Metrics.FirstCategory, SidebarHasTabs = false, SidebarAfterCategory = false,
-		Visible = true, ThemeName = startTheme, LogoImages = {}, ConfigFolder = options.ConfigFolder or "Blossom", CloudUrl = options.CloudUrl, ManualAutoload = options.ManualAutoload == true, MenuKey = options.MenuKey or Enum.KeyCode.Delete,
+		Visible = true, ThemeName = startTheme, LogoImages = {}, ConfigFolder = options.ConfigFolder or "Blossom", CloudUrl = options.CloudUrl, DiscordId = options.DiscordId, ManualAutoload = options.ManualAutoload == true, MenuKey = options.MenuKey or Enum.KeyCode.Delete,
 		LastPopupTime = 0, DropdownClosedAt = 0,
 		OverlayOn = { Watermark = true, Hotkeys = true, Spotify = false }, OverlayChosen = {}, HotkeysPending = options.HotkeysWhenUsed == true,
 		Quiet = readSilent() and (options.TouchButton ~= false or not touchOnly()),
@@ -6093,7 +6387,7 @@ function Blossom.new(options)
 		Name = "Tabs", Position = Offset(0, win.TabListTop), Size = Dim2(1, 0, 1, -(win.TabListTop + Metrics.Pad + Metrics.SearchH + Metrics.Gap)),
 		ScrollBarThickness = 0, CanvasSize = Offset(0, 0), ClipsDescendants = true, ScrollingDirection = Enum.ScrollingDirection.Y,
 	}, sidebar)
-	win.Indicator = new("Frame", { Bg = "Inline", Size = Offset(Metrics.TabW - 2, Metrics.TabH - 2), Radius = Metrics.PillRadius, Border = "Outline", Visible = false }, win.TabList)
+	win.Indicator = new("Frame", { Bg = function() return Current.Inline:Lerp(Current.Accent, 0.1) end, Size = Offset(Metrics.TabW - 2, Metrics.TabH - 2), Radius = Metrics.PillRadius, Border = "Outline", Visible = false }, win.TabList)
 	local searchButton = new("TextButton", {
 		Position = Dim2(0, Metrics.Pad + 1, 1, -(Metrics.Pad + Metrics.SearchH) + 1), Size = Offset(Metrics.TabW - 2, Metrics.SearchH - 2), Radius = Metrics.PillRadius, Border = "Outline", BackgroundTransparency = 0,
 	}, sidebar)
@@ -6125,6 +6419,7 @@ function Blossom.new(options)
 	win:_buildSpotify()
 	win:_buildKeybindMenu()
 	win:_buildPicker()
+	win:_buildLook()
 	win:_buildSearch()
 	if UserInputService.TouchEnabled and options.TouchButton ~= false then win:_buildTouchButton() end
 	if options.Resizable ~= false then win:_buildResize() end
@@ -7185,7 +7480,7 @@ function Blossom.Obsidian(defaults)
 		win = Blossom.new({
 			Title = defaults.Title or info.Title or "Blossom", Logo = defaults.Logo or info.Icon,
 			Script = defaults.Script or info.Title or "Blossom", Build = build, Theme = defaults.Theme, Snow = defaults.Snow,
-			ConfigFolder = defaults.ConfigFolder, CloudUrl = defaults.CloudUrl, ManualAutoload = true, MenuKey = parseKey(defaults.MenuKey),
+			ConfigFolder = defaults.ConfigFolder, CloudUrl = defaults.CloudUrl, DiscordId = defaults.DiscordId, ManualAutoload = true, MenuKey = parseKey(defaults.MenuKey),
 			TouchButton = true, HotkeysWhenUsed = true, LateConfigFolder = defaults.ConfigFolder == nil,
 			Size = Vector2.new(width, height), MinSize = Vector2.new(math.min(520, width), math.min(380, height)),
 		})
