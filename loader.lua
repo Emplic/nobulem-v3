@@ -393,7 +393,7 @@ local LuarmorScriptIds = {
     RenpoSnipeForAnimals = "c06486184415460d74ad8b96e6f748c2",
     BloxNGJailbird = "20d788d4aa0c65de6bb753ac91ec9645",
     MurderersVsSheriffsRagdollSoccer = "9bd2951bfda55427d054c59520c76a78",
-    DrivingEmpireRobRaidDandysWorld = "ba0b568629b4297916d3342141c41be4",
+    DrivingEmpireGrimwildsDandysWorld = "b1d16bdc4fc1a71af30dfe3d2630cd54",
     LinkStartVoxSeas = "400dd19aff8c647a5464a71e5857c6ea",
     FearlessContract99Nights = "c159009cb01859336275b5cd6017ffc1",
 }
@@ -416,7 +416,7 @@ local MM2AdoptMeScriptId = LuarmorScriptIds.MM2AdoptMe or ""
 local RenpoSnipeForAnimalsScriptId = LuarmorScriptIds.RenpoSnipeForAnimals or ""
 local BeeSwarmAnimePixelLegendsScriptId = LuarmorScriptIds.BeeSwarmAnimePixelLegends or LuarmorScriptIds.BeeSwarm or ""
 local BloxNGJailbirdScriptId = LuarmorScriptIds.BloxNGJailbird or ""
-local DrivingEmpireRobRaidDandysWorldScriptId = LuarmorScriptIds.DrivingEmpireRobRaidDandysWorld or ""
+local DrivingEmpireGrimwildsDandysWorldScriptId = LuarmorScriptIds.DrivingEmpireGrimwildsDandysWorld or ""
 local LinkStartVoxSeasScriptId = LuarmorScriptIds.LinkStartVoxSeas or ""
 local MurderersVsSheriffsRagdollSoccerScriptId = LuarmorScriptIds.MurderersVsSheriffsRagdollSoccer or ""
 local AOTRCalamityScriptId = LuarmorScriptIds.AOTRCalamity or LuarmorScriptIds.AOTR or ""
@@ -599,7 +599,7 @@ local Games = {
         UniverseId      = 5569032992,
         GameName        = "Dandy's World",
         SaveFile        = "nobulem_key.txt",
-        LuarmorScriptId = DrivingEmpireRobRaidDandysWorldScriptId ~= "" and DrivingEmpireRobRaidDandysWorldScriptId or LuarmorScriptIds.DandysWorld or "",
+        LuarmorScriptId = DrivingEmpireGrimwildsDandysWorldScriptId ~= "" and DrivingEmpireGrimwildsDandysWorldScriptId or LuarmorScriptIds.DandysWorld or "",
         GetKeyUrl       = LuarmorAdUrls.DandysWorld or LuarmorAdUrls.Default or "",
     },
     {
@@ -638,21 +638,17 @@ local Games = {
         UniverseId      = 1202096104,
         GameName        = "Driving Empire",
         SaveFile        = "nobulem_key.txt",
-        LuarmorScriptId = DrivingEmpireRobRaidDandysWorldScriptId,
+        LuarmorScriptId = DrivingEmpireGrimwildsDandysWorldScriptId,
         GetKeyUrl       = LuarmorAdUrls.DrivingEmpire or LuarmorAdUrls.Default or "",
     },
     {
-        PlaceIds        = { 79696372128307, 102410986889999, 87822890065772 },
-        UniverseId      = 10778606050,
-        GameName        = "Rob Raid",
-        PlaceNames      = {
-            [79696372128307]  = "Rob Raid (Bay Shores)",
-            [102410986889999] = "Rob Raid (Dustys)",
-            [87822890065772]  = "Rob Raid (JAIL)",
-        },
+        PlaceIds        = { 131265944306448, 80862109700822 },
+        SubplaceRoots   = { 131265944306448 },
+        UniverseId      = 9926275858,
+        GameName        = "Grimwilds",
         SaveFile        = "nobulem_key.txt",
-        LuarmorScriptId = DrivingEmpireRobRaidDandysWorldScriptId,
-        GetKeyUrl       = LuarmorAdUrls.RobRaid or LuarmorAdUrls.Default or "",
+        LuarmorScriptId = DrivingEmpireGrimwildsDandysWorldScriptId,
+        GetKeyUrl       = LuarmorAdUrls.Grimwilds or LuarmorAdUrls.Default or "",
     },
     {
         PlaceIds        = {

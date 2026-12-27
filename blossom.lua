@@ -561,6 +561,7 @@ function Translator.Translate(text, separator, wanted)
 end
 
 function Translator.Display(inst, entry, prop, text)
+	if entry.Raw == "name" then return text end
 	if entry.Raw == true or not Translator.Active() then return applyCase(text) end
 	local wanted = entry.Raw ~= "cached" and {} or nil
 	local result = Translator.Translate(text, entry.Split, wanted)
@@ -3260,7 +3261,7 @@ end
 
 function Window:GetKit()
 	return {
-		New = new, Bind = bind, Label = label, CenteredLabel = centeredLabel, Button = paneButton,
+		New = new, Bind = bind, Label = label, SetText = setText, CenteredLabel = centeredLabel, Button = paneButton,
 		Icon = function(parent, name, ...) return makeIcon(parent, pickIcon(name), ...) end,
 		Card = function(parent, x, y, width, icon, ...) return paneCard(parent, x, y, width, pickIcon(icon), ...) end,
 		Gradient = addGradient, Interactive = interactive, Animate = animate, Touch = touchOnly, Metrics = Metrics,
@@ -4781,15 +4782,15 @@ function Window:_buildWatermark(options)
 	local player = Players.LocalPlayer
 	local frame = new("Frame", { Bg = "Background", Size = Offset(298, 28), Radius = Metrics.FloatRadius, Border = "Outline", Active = true }, self.Screen)
 	self:_trackLogo(makeIcon(frame, self.Logo or "logo", 16, self.LogoColor, "Background", { Position = Offset(8, 6) }))
-	local function text(value, size, weight)
-		return label(frame, { Raw = true, Text = value, TextSize = size, Weight = weight, RowH = 28, W = 10 })
+	local function text(value, size, weight, raw)
+		return label(frame, { Raw = raw or true, Text = value, TextSize = size, Weight = weight, RowH = 28, W = 10 })
 	end
 	local function sep()
 		return new("Frame", { Bg = "Outline", Position = Offset(0, 7), Size = Offset(1, 14) }, frame)
 	end
 	local first, firstSep = text(options.Script or "blossom.lua", 12, Enum.FontWeight.Medium), sep()
 	local userIcon = makeIcon(frame, "user", 13, "Text", "Background")
-	local third = text(("%s (@%s)"):format(player.DisplayName, player.Name), 11, Enum.FontWeight.SemiBold)
+	local third = text(("%s (@%s)"):format(player.DisplayName, player.Name), 11, Enum.FontWeight.SemiBold, "name")
 	local blocks = {}
 	local layout
 	local function block(index)
@@ -6163,14 +6164,14 @@ do
 		local banner = new("Frame", { Bg = "Accent", Size = Dim2(1, 0, 0, 62), Radius = Metrics.PopupRadius }, clip)
 		new("UIGradient", { Rotation = 24, Transparency = NumberSequence.new(0.1, 0.8) }, banner)
 		local image = avatar(body, pad, 24, 56, true)
-		local name = label(body, { Raw = true, TextSize = 16, Weight = Enum.FontWeight.Bold, X = pad + 2, Y = 84, RowH = 20, Right = pad, Truncate = Enum.TextTruncate.AtEnd })
-		local handle = label(body, { Raw = true, Fg = "InactiveText", TextSize = 12, X = pad + 2, Y = 103, Right = pad, Truncate = Enum.TextTruncate.AtEnd })
+		local name = label(body, { Raw = "name", TextSize = 16, Weight = Enum.FontWeight.Bold, X = pad + 2, Y = 84, RowH = 20, Right = pad, Truncate = Enum.TextTruncate.AtEnd })
+		local handle = label(body, { Raw = "name", Fg = "InactiveText", TextSize = 12, X = pad + 2, Y = 103, Right = pad, Truncate = Enum.TextTruncate.AtEnd })
 		new("Frame", { Bg = "Outline", Position = Offset(pad, 127), Size = Dim2(1, -pad * 2, 0, 1) }, body)
 		local rows = {}
 		for _, title in { "Roblox", "Key", "Session", "Executor" } do
 			local row = new("Frame", { Size = Dim2(1, -pad * 2 - 4, 0, Metrics.Row) }, body)
 			label(row, { Fg = "InactiveText", Text = title, W = 70 })
-			local value = label(row, { Raw = true, X = 70, Truncate = Enum.TextTruncate.AtEnd })
+			local value = label(row, { Raw = title == "Roblox" and "name" or true, X = 70, Truncate = Enum.TextTruncate.AtEnd })
 			value.TextXAlignment = Enum.TextXAlignment.Right
 			rows[title] = { Frame = row, Value = value }
 		end
@@ -6211,8 +6212,8 @@ do
 		local hovering = false
 		bind(button, "BackgroundColor3", "HoveredElement")
 		local image = avatar(button, 5, 5, 28)
-		local name = label(button, { Raw = true, TextSize = 13, X = 40, Y = 4, RowH = 16, Right = 3, Truncate = Enum.TextTruncate.AtEnd })
-		local handle = label(button, { Raw = true, Fg = "InactiveText", TextSize = 11, X = 40, Y = 19, RowH = 14, Right = 3, Truncate = Enum.TextTruncate.AtEnd })
+		local name = label(button, { Raw = "name", TextSize = 13, X = 40, Y = 4, RowH = 16, Right = 3, Truncate = Enum.TextTruncate.AtEnd })
+		local handle = label(button, { Raw = "name", Fg = "InactiveText", TextSize = 11, X = 40, Y = 19, RowH = 14, Right = 3, Truncate = Enum.TextTruncate.AtEnd })
 		table.insert(profile.Views, { Name = name, Handle = handle, Image = image })
 		local function paint()
 			animate(button, "BackgroundTransparency", hovering and 0.45 or 1, "Fast")
