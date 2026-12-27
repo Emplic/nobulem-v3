@@ -6137,14 +6137,17 @@ do
 	end
 
 	local function validProfile(data, id)
-		return type(data) == "table" and data.id == id and type(data.username) == "string" and type(data.name) == "string" and data or nil
+		return type(data) == "table" and type(data.id) == "string" and (id == nil or data.id == id) and type(data.username) == "string" and type(data.name) == "string" and data or nil
 	end
 
 	function Window:_loadDiscord(id, cached)
-		local ok, data = self:_cloud("GET", "/discord/user/" .. id)
+		local ok, data = self:_cloud("GET", id and "/discord/user/" .. id or "/discord/me")
 		if not ok or self.Screen.Parent == nil then return end
 		local found = validProfile(data.profile, id)
-		if not found then return end
+		if not found then
+			if cached and not id then self:_setProfile(nil) end
+			return
+		end
 		if cached and cached.name == found.name and cached.username == found.username and cached.avatar == found.avatar then return end
 		writeTable(ProfileFile, found)
 		self:_setProfile(found)
@@ -6226,9 +6229,9 @@ do
 			self:_openPopup(profile.Card, button, Vec2(p.X, p.Y - profile.Card.Frame.Size.Y.Offset - 10))
 		end)
 		local id = discordId(self)
-		local cached = id and validProfile(readTable(ProfileFile), id)
+		local cached = validProfile(readTable(ProfileFile), id)
 		self:_setProfile(cached)
-		if id and self:CloudAvailable() then task.spawn(function() self:_loadDiscord(id, cached) end) end
+		if self:CloudAvailable() then task.spawn(function() self:_loadDiscord(id, cached) end) end
 		local clock = 0
 		local function step(dt)
 			clock += dt
