@@ -2888,6 +2888,13 @@ function Window:SetHotkeyActive(object, active)
 	self.HotkeyFit()
 end
 
+local NotifyKinds = {
+	success = { Icon = "check", Color = RGB(112, 205, 132) },
+	error = { Icon = "cross", Color = RGB(255, 92, 92), Border = RGB(122, 46, 50), Duration = 5 },
+	warning = { Icon = "alert", Color = RGB(245, 184, 76), Border = RGB(112, 86, 40), Duration = 4 },
+	info = { Icon = "info", Color = RGB(113, 159, 226) },
+}
+
 function Window:Notify(options)
 	if self.Quiet then return end
 	if type(options) == "string" then options = { Text = options } end
