@@ -1,4 +1,4 @@
-local Translate
+local Translate, Lower
 do
     local HttpService = game:GetService("HttpService")
     local Codes = { "en", "es", "pt-BR", "fr", "de", "it", "nl", "pl", "ru", "uk", "tr", "ar", "id", "ms", "vi", "th", "tl", "ja", "ko", "zh-CN", "zh-TW", "hi", "ro", "cs", "hu", "sv" }
@@ -7,6 +7,29 @@ do
     local function Load(path)
         local ok, data = pcall(function() return isfile(path) and HttpService:JSONDecode(readfile(path)) end)
         return ok and type(data) == "table" and data or nil
+    end
+
+    local look = Load("nobulem/look.json")
+    local lowercase = not look or look.Casing == nil or look.Casing == "Lower Case"
+
+    Lower = function(text)
+        text = tostring(text)
+        if not lowercase then return text end
+        if not string.find(text, "[\128-\255]") then return string.lower(text) end
+        local ok, result = pcall(function()
+            local out = {}
+            for _, code in utf8.codes(text) do
+                if code >= 65 and code <= 90 or code >= 0xC0 and code <= 0xDE and code ~= 0xD7 or code >= 0x410 and code <= 0x42F then code += 32
+                elseif code >= 0x400 and code <= 0x40F then code += 80
+                elseif code == 0x130 then code = 105
+                elseif (code >= 0x100 and code <= 0x137 or code >= 0x14A and code <= 0x177 or code >= 0x1EA0 and code <= 0x1EFF or code >= 0x490 and code <= 0x491) and code % 2 == 0 then code += 1
+                elseif (code >= 0x139 and code <= 0x148 or code >= 0x179 and code <= 0x17E) and code % 2 == 1 then code += 1
+                elseif code == 0x1A0 or code == 0x1AF then code += 1 end
+                table.insert(out, utf8.char(code))
+            end
+            return table.concat(out)
+        end)
+        return ok and result or text
     end
 
     local function Language()
@@ -49,7 +72,7 @@ do
     local TweenService = game:GetService("TweenService")
     local Players = game:GetService("Players")
     local Fast = TweenInfo.new(0.24, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
-    local Colors = { success = Color3.fromRGB(112, 205, 132), error = Color3.fromRGB(235, 104, 104), info = Color3.fromRGB(159, 109, 255) }
+    local Colors = { success = Color3.fromRGB(112, 205, 132), error = Color3.fromRGB(255, 92, 92), info = Color3.fromRGB(113, 159, 226) }
     local Gui, Area
     local Stack = {}
 
@@ -89,7 +112,7 @@ do
     local function Push(text, kind, color, duration)
         EnsureGui()
         local frame = Instance.new("Frame")
-        frame.BackgroundColor3 = Color3.fromRGB(16, 16, 18)
+        frame.BackgroundColor3 = Color3.fromRGB(23, 23, 23)
         frame.BorderSizePixel = 0
         frame.Size = UDim2.fromOffset(60, 28)
         frame.Position = UDim2.fromOffset(-36, 0)
@@ -98,7 +121,7 @@ do
         corner.Parent = frame
         local stroke = Instance.new("UIStroke")
         stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-        stroke.Color = Color3.fromRGB(44, 42, 52)
+        stroke.Color = Color3.fromRGB(46, 46, 46)
         stroke.Parent = frame
         local icon = Instance.new("Frame")
         icon.BackgroundTransparency = 1
@@ -123,7 +146,7 @@ do
         label.BackgroundTransparency = 1
         label.FontFace = Font.new("rbxasset://fonts/families/BuilderSans.json", Enum.FontWeight.SemiBold, Enum.FontStyle.Normal)
         label.TextSize = 13
-        label.TextColor3 = Color3.fromRGB(234, 232, 244)
+        label.TextColor3 = Color3.fromRGB(240, 240, 240)
         label.TextXAlignment = Enum.TextXAlignment.Left
         label.TextYAlignment = Enum.TextYAlignment.Top
         label.TextWrapped = true
@@ -166,7 +189,7 @@ do
     end
 
     Notify = function(text, kind, duration)
-        pcall(Push, tostring(text), kind, Colors[kind] or Colors.info, duration or 6)
+        pcall(Push, Lower(text), kind, Colors[kind] or Colors.info, duration or 6)
     end
 end
 
@@ -175,22 +198,22 @@ local function ShowMaintenance(name)
     local Players = game:GetService("Players")
     local RunService = game:GetService("RunService")
     local RGB, Offset, Dim2 = Color3.fromRGB, UDim2.fromOffset, UDim2.new
-    local floor, round = math.floor, math.round
+    local round = math.round
     local FULL = 99
-    local okDate, now = pcall(os.date, "*t")
-    local christmas = okDate and type(now) == "table" and now.month == 12
-    local Theme = christmas and {
-        Background = RGB(13, 13, 14), Tab = RGB(9, 9, 10), Outline = RGB(40, 40, 44), Inline = RGB(21, 21, 23),
-        Text = RGB(238, 238, 242), InactiveText = RGB(122, 122, 130), Accent = RGB(255, 46, 151), Element = RGB(22, 22, 24),
-        Gradient = RGB(170, 170, 176), HoveredElement = RGB(40, 40, 44),
-    } or {
-        Background = RGB(16, 16, 18), Tab = RGB(12, 11, 14), Outline = RGB(44, 42, 52), Inline = RGB(24, 24, 29),
-        Text = RGB(234, 232, 244), InactiveText = RGB(118, 114, 134), Accent = RGB(159, 109, 255), Element = RGB(24, 23, 31),
-        Gradient = RGB(166, 164, 175), HoveredElement = RGB(38, 36, 48),
+    local Theme = {
+        Background = RGB(23, 23, 23), Tab = RGB(20, 20, 20), Outline = RGB(46, 46, 46), Inline = RGB(28, 28, 28), Text = RGB(240, 240, 240),
+        InactiveText = RGB(150, 150, 150), Accent = RGB(247, 145, 209), Element = RGB(37, 37, 37), HoveredElement = RGB(50, 50, 50),
     }
+    local function Art(art)
+        local ok, id = pcall(function()
+            local path = "nobulem_assets/backdrop_" .. art .. "_1.png"
+            return isfile(path) and (getcustomasset or getsynasset)(path)
+        end)
+        return ok and type(id) == "string" and id ~= "" and id or nil
+    end
     local Fast = TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
     local Smooth = TweenInfo.new(0.24, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
-    local W, H = 360, 203
+    local W, H = 360, 208
 
     local function New(class, props, parent)
         local inst = Instance.new(class)
@@ -230,7 +253,7 @@ local function ShowMaintenance(name)
 
     local function Label(parent, value, x, y, rowH, size, color, weight, align, right)
         return New("TextLabel", {
-            Text = string.lower(value), TextColor3 = color, TextSize = size + 1, Weight = weight,
+            Text = Lower(value), TextColor3 = color, TextSize = size + 1, Weight = weight,
             TextXAlignment = align or Enum.TextXAlignment.Left,
             Position = Offset(x, y + math.ceil((rowH - round(size * 0.7)) / 2 - round(size * 0.16))),
             Size = Dim2(1, -x - (right or 0), 0, rowH),
@@ -261,23 +284,23 @@ local function ShowMaintenance(name)
         return math.clamp(math.min((size.X - 24) / W, (size.Y - 80) / H, 2), 0.5, 2)
     end
     scale.Scale = fit() * 0.97
-    local root = New("Frame", { Bg = Theme.Background, Active = true, Size = Dim2(1, 0, 1, 0), Radius = 6, Border = Theme.Outline }, holder)
+    local root = New("Frame", { Bg = Theme.Background, Active = true, Size = Dim2(1, 0, 1, 0), Radius = 8, Border = Theme.Outline }, holder)
     pcall(function()
-        local shadow = Instance.new("UIShadow")
-        shadow.BlurRadius = UDim.new(0, 10)
-        shadow.Spread = Offset(0, 0)
-        shadow.Transparency = 0.3
-        shadow.Color = RGB(0, 0, 0)
-        shadow.Parent = root
+        for _, style in { { 34, 4, 0.38 }, { 12, 0, 0.5 } } do
+            local shadow = Instance.new("UIShadow")
+            shadow.BlurRadius = UDim.new(0, style[1])
+            shadow.Spread = Offset(style[2], style[2])
+            shadow.Transparency = style[3]
+            shadow.Color = Theme.Accent
+            shadow.Parent = root
+        end
     end)
-
-    local logo = New("ImageLabel", { Image = "rbxassetid://138831083704120", Position = Offset(12, 9), Size = Offset(26, 26) }, root)
-    if christmas then
-        pcall(function()
-            local path = "nobulem_assets/nobulem-christmas-v1.png"
-            if isfile(path) then logo.Image = (getcustomasset or getsynasset)(path) end
-        end)
+    local glow = Art("glow")
+    if glow then
+        New("ImageLabel", { Image = glow, ImageColor3 = Theme.Accent, ImageTransparency = 0.52, Size = Offset(280, 195), Radius = 8, ZIndex = 0 }, root)
     end
+
+    New("ImageLabel", { Image = "rbxassetid://138831083704120", Position = Offset(12, 9), Size = Offset(26, 26) }, root)
     Label(root, "nobulem.wtf", 46, 0, 44, 16, Theme.Text, Enum.FontWeight.Bold)
     local cross = New("TextButton", { Bg = Theme.Inline, Position = Offset(W - 36, 9), Size = Offset(26, 26), Radius = 5, Border = Theme.Outline }, root)
     for _, angle in { 45, -45 } do
@@ -286,44 +309,45 @@ local function ShowMaintenance(name)
     Hover(cross, Theme.Inline)
     New("Frame", { Bg = Theme.Outline, Position = Offset(0, 44), Size = Dim2(1, 0, 0, 1) }, root)
 
-    local content = New("Frame", { Bg = Theme.Tab, Position = Offset(0, 45), Size = Dim2(1, 0, 1, -45), Radius = 6 }, root)
-    New("Frame", { Bg = Theme.Tab, Size = Dim2(1, 0, 0, 12) }, content)
-    local section = New("Frame", { Position = Offset(10, 10), Size = Dim2(1, -20, 1, -20) }, content)
-    local icon = New("Frame", { Size = Offset(16, 16) }, section)
+    local content = New("Frame", { Position = Offset(0, 45), Size = Dim2(1, 0, 1, -45) }, root)
+    local card = New("Frame", { Bg = Theme.Inline, Position = Offset(10, 10), Size = Dim2(1, -20, 1, -20), Radius = 5, Border = Theme.Outline }, content)
+    card.BackgroundTransparency = 0.18
+    local icon = New("Frame", { Position = Offset(9, 7), Size = Offset(16, 16) }, card)
     New("Frame", { Bg = Theme.InactiveText, Position = Offset(1, 1), Size = Offset(14, 14), Radius = FULL }, icon)
-    New("Frame", { Bg = Theme.Tab, Position = Offset(7, 4), Size = Offset(2, 5), Radius = FULL }, icon)
-    New("Frame", { Bg = Theme.Tab, Position = Offset(7, 10), Size = Offset(2, 2), Radius = FULL }, icon)
-    Label(section, name, 27, 0, 16, 12, Theme.InactiveText)
-    local card = New("Frame", { Bg = Theme.Inline, Position = Offset(1, 25), Size = Dim2(1, -2, 1, -26), Radius = 4, Border = Theme.Outline }, section)
-    Label(card, Translate("Under maintenance"), 9, 10, 28, 26, Theme.Accent, Enum.FontWeight.Bold, Enum.TextXAlignment.Center, 9)
-    Label(card, Translate("Please don't run older copies until it's back."), 9, 43, 16, 12, Theme.InactiveText, nil, Enum.TextXAlignment.Center, 9)
-    local close = New("TextButton", { Bg = Theme.Element, Position = Offset(9, 74), Size = Dim2(1, -18, 0, 26), Radius = 3, Border = Theme.Outline }, card)
-    New("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.new(1, 1, 1), Theme.Gradient) }, close)
+    New("Frame", { Bg = Theme.Inline, Position = Offset(7, 4), Size = Offset(2, 5), Radius = FULL }, icon)
+    New("Frame", { Bg = Theme.Inline, Position = Offset(7, 10), Size = Offset(2, 2), Radius = FULL }, icon)
+    Label(card, name, 32, 0, 30, 13, Theme.Text, Enum.FontWeight.Bold)
+    New("Frame", { Bg = Theme.Outline, Position = Offset(0, 30), Size = Dim2(1, 0, 0, 1) }, card)
+    Label(card, Translate("Under maintenance"), 9, 40, 28, 24, Theme.Accent, Enum.FontWeight.Bold, Enum.TextXAlignment.Center, 9)
+    Label(card, Translate("Please don't run older copies until it's back."), 9, 72, 16, 12, Theme.InactiveText, nil, Enum.TextXAlignment.Center, 9)
+    local close = New("TextButton", { Bg = Theme.Element, Position = Offset(10, 104), Size = Dim2(1, -20, 0, 28), Radius = 4, Border = Theme.Outline }, card)
     Label(close, Translate("Close"), 6, 0, 26, 13, Theme.Text, nil, Enum.TextXAlignment.Center, 6)
     Hover(close, Theme.Element)
 
-    local snowing
-    if christmas then
-        local snow = New("Frame", { Name = "Snow", Size = Dim2(1, 0, 1, 0), ClipsDescendants = true, ZIndex = 8 }, root)
-        local rng, flakes = Random.new(), {}
-        for _ = 1, 24 do
-            local size = rng:NextInteger(1, 3)
-            table.insert(flakes, {
-                Frame = New("Frame", { Bg = Color3.new(1, 1, 1), Size = Offset(size, size), Radius = FULL, ZIndex = 8 }, snow),
-                X = rng:NextNumber(), Y = rng:NextNumber(-20, H), Speed = 12 + size * 6, Sway = rng:NextNumber(3, 9), Rate = rng:NextNumber(0.6, 1.6), Phase = rng:NextNumber(0, math.pi * 2),
+    local falling
+    local gemImage = Art("gem")
+    if gemImage then
+        local layer = New("Frame", { Name = "Diamonds", Position = Offset(1, 1), Size = Dim2(1, -2, 1, -2), ClipsDescendants = true, ZIndex = 0 }, content)
+        local rng, gems = Random.new(), {}
+        for index = 1, 7 do
+            local size = rng:NextInteger(22, 36)
+            table.insert(gems, {
+                Frame = New("ImageLabel", { Image = gemImage, ImageColor3 = RGB(151, 28, 105), ImageTransparency = rng:NextNumber(0, 0.25), AnchorPoint = Vector2.new(0.5, 0.5), Size = Offset(size, size) }, layer),
+                X = (index - 0.5) / 7, Y = (index * 0.618) % 1, Size = size, Rate = rng:NextNumber(0.35, 0.8), Phase = rng:NextNumber(0, math.pi * 2), Tilt = rng:NextNumber(14, 28),
             })
         end
-        for _, flake in flakes do flake.Frame.BackgroundTransparency = 0.35 + rng:NextNumber(0, 0.4) end
-        snowing = RunService.RenderStepped:Connect(function(dt)
-            for _, flake in flakes do
-                flake.Y += flake.Speed * dt
-                flake.Phase += flake.Rate * dt
-                if flake.Y > H + 6 then flake.X, flake.Y = rng:NextNumber(), -6 end
-                flake.Frame.Position = Offset(floor(flake.X * W + math.sin(flake.Phase) * flake.Sway), floor(flake.Y))
+        local height = H - 47
+        falling = RunService.RenderStepped:Connect(function(dt)
+            for _, gem in gems do
+                gem.Phase += gem.Rate * dt
+                gem.Y += (10 + gem.Size * 0.45) / height * dt
+                if gem.Y > 1 + gem.Size / height then gem.Y = -gem.Size / height end
+                gem.Frame.Position = Dim2(gem.X, math.sin(gem.Phase) * 8, gem.Y, 0)
+                gem.Frame.Rotation = math.sin(gem.Phase * 0.8 + gem.Tilt) * gem.Tilt
             end
         end)
     end
-    gui.Destroying:Connect(function() if snowing then snowing:Disconnect() end end)
+    gui.Destroying:Connect(function() if falling then falling:Disconnect() end end)
     gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() scale.Scale = fit() end)
     close.Activated:Connect(function() gui:Destroy() end)
     cross.Activated:Connect(function() gui:Destroy() end)
