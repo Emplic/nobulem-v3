@@ -6454,14 +6454,311 @@ do
 		return customAsset(path)
 	end
 
+	local function readGif(source, breathe)
+		local data, size = buffer.fromstring(source), #source
+		local u8, u16 = buffer.readu8, buffer.readu16
+		if size < 14 or string.sub(source, 1, 3) ~= "GIF" then return nil end
+		local width, height, packed = u16(data, 6), u16(data, 8), u8(data, 10)
+		local at, globalAt, globalSize = 13, nil, 0
+		if packed >= 128 then
+			globalAt, globalSize = 13, bit32.lshift(2, bit32.band(packed, 7))
+			at += globalSize * 3
+		end
+		local frames, delay, clear, disposal = {}, 10, -1, 0
+		local function skip()
+			while true do
+				local length = u8(data, at)
+				at += 1 + length
+				if length == 0 then return end
+			end
+		end
+		while at < size do
+			local kind = u8(data, at)
+			if kind == 0x21 then
+				if u8(data, at + 1) == 0xF9 then
+					local flags = u8(data, at + 3)
+					delay = u16(data, at + 4)
+					disposal = bit32.band(bit32.rshift(flags, 2), 7)
+					clear = bit32.band(flags, 1) == 1 and u8(data, at + 6) or -1
+				end
+				at += 2
+				skip()
+			elseif kind == 0x2C then
+				local flags = u8(data, at + 9)
+				local frame = { X = u16(data, at + 1), Y = u16(data, at + 3), W = u16(data, at + 5), H = u16(data, at + 7), Interlaced = bit32.btest(flags, 64), Delay = delay < 2 and 10 or delay, Clear = clear, Disposal = disposal, Colors = globalAt, Count = globalSize }
+				at += 10
+				if flags >= 128 then
+					frame.Colors, frame.Count = at, bit32.lshift(2, bit32.band(flags, 7))
+					at += frame.Count * 3
+				end
+				if not frame.Colors or frame.X + frame.W > width or frame.Y + frame.H > height then return nil end
+				frame.Bits, frame.Data = u8(data, at), at + 1
+				at += 1
+				skip()
+				table.insert(frames, frame)
+				delay, clear, disposal = 10, -1, 0
+			else
+				break
+			end
+			breathe()
+		end
+		return data, width, height, frames
+	end
+
+	local function unpackFrame(data, frame, codes, breathe)
+		local u8, w8, w16, r16 = buffer.readu8, buffer.writeu8, buffer.writeu16, buffer.readu16
+		local total = frame.W * frame.H
+		local out = buffer.create(total)
+		local prefix, suffix, stack = codes.Prefix, codes.Suffix, codes.Stack
+		local at, left = frame.Data, 0
+		local clear = bit32.lshift(1, frame.Bits)
+		local finish, free, bits = clear + 1, clear + 2, frame.Bits + 1
+		local limit = bit32.lshift(1, bits)
+		for code = 0, clear - 1 do w8(suffix, code, code) end
+		local hold, held, old, first, written = 0, 0, -1, 0, 0
+		left = u8(data, at)
+		at += 1
+		while written < total do
+			while held < bits do
+				if left == 0 then return out end
+				hold += u8(data, at) * 2 ^ held
+				held += 8
+				at += 1
+				left -= 1
+				if left == 0 then
+					left = u8(data, at)
+					at += 1
+				end
+			end
+			local code = hold % limit
+			hold = hold // limit
+			held -= bits
+			if code == clear then
+				bits = frame.Bits + 1
+				limit = bit32.lshift(1, bits)
+				free, old = clear + 2, -1
+			elseif code == finish or code > free then
+				return out
+			else
+				local current, depth = code, 0
+				if old >= 0 and code == free then
+					w8(stack, 0, first)
+					depth, current = 1, old
+				end
+				while current >= clear do
+					w8(stack, depth, u8(suffix, current))
+					depth += 1
+					current = r16(prefix, current * 2)
+				end
+				first = current
+				w8(out, written, current)
+				written += 1
+				while depth > 0 and written < total do
+					depth -= 1
+					w8(out, written, u8(stack, depth))
+					written += 1
+				end
+				if old >= 0 and free < 4096 then
+					w16(prefix, free * 2, old)
+					w8(suffix, free, first)
+					free += 1
+					if free == limit and bits < 12 then
+						bits += 1
+						limit *= 2
+					end
+				end
+				old = code
+			end
+			if written % 64 == 0 then breathe() end
+		end
+		return out
+	end
+
+	local CrcTable
+	local function encodePng(pixels, width, height, breathe)
+		if not CrcTable then
+			CrcTable = table.create(256)
+			for index = 0, 255 do
+				local value = index
+				for _ = 1, 8 do value = bit32.btest(value, 1) and bit32.bxor(bit32.rshift(value, 1), 0xEDB88320) or bit32.rshift(value, 1) end
+				CrcTable[index + 1] = value
+			end
+		end
+		local crcs, band, bxor, rshift, u8, swap = CrcTable, bit32.band, bit32.bxor, bit32.rshift, buffer.readu8, bit32.byteswap
+		local length = buffer.len(pixels)
+		local blocks = math.ceil(length / 65535)
+		local packed = length + blocks * 5 + 6
+		local out = buffer.create(packed + 57)
+		buffer.writestring(out, 0, "\137PNG\r\n\26\n")
+		local function chunk(at, name, size)
+			buffer.writeu32(out, at, swap(size))
+			buffer.writestring(out, at + 4, name)
+			local crc = 0xFFFFFFFF
+			for index = at + 4, at + 7 + size do
+				crc = bxor(crcs[band(bxor(crc, u8(out, index)), 255) + 1], rshift(crc, 8))
+				if index % 4096 == 0 then breathe() end
+			end
+			buffer.writeu32(out, at + 8 + size, swap(bxor(crc, 0xFFFFFFFF)))
+		end
+		buffer.writeu32(out, 16, swap(width))
+		buffer.writeu32(out, 20, swap(height))
+		buffer.writeu8(out, 24, 8)
+		buffer.writeu8(out, 25, 2)
+		chunk(8, "IHDR", 13)
+		local at = 41
+		buffer.writeu8(out, at, 0x78)
+		buffer.writeu8(out, at + 1, 1)
+		at += 2
+		local a, b, from = 1, 0, 0
+		while from < length do
+			local size = math.min(65535, length - from)
+			buffer.writeu8(out, at, from + size == length and 1 or 0)
+			buffer.writeu16(out, at + 1, size)
+			buffer.writeu16(out, at + 3, 65535 - size)
+			buffer.copy(out, at + 5, pixels, from, size)
+			local index, stop = from, from + size
+			while index < stop do
+				local pause = math.min(stop, index + 3800)
+				while index < pause do
+					a += u8(pixels, index)
+					b += a
+					index += 1
+				end
+				a %= 65521
+				b %= 65521
+				breathe()
+			end
+			at += 5 + size
+			from += size
+		end
+		buffer.writeu32(out, at, swap(b * 65536 + a))
+		chunk(33, "IDAT", packed)
+		chunk(45 + packed, "IEND", 0)
+		return buffer.tostring(out)
+	end
+
+	local MotionBusy = {}
+	local function discordMotion(url, wanted)
+		if type(url) ~= "string" or not hasFileApi() then return nil end
+		local owner, hash = string.match(url, "^https://cdn%.discordapp%.com/banners/(%d+)/(a_%x+)%.png")
+		if not owner then return nil end
+		local base = AvatarFolder .. "/motion_" .. owner .. "_"
+		local function ready()
+			local info = readTable(base .. "info.json")
+			if type(info) ~= "table" or info.hash ~= hash or type(info.sheets) ~= "number" then return nil end
+			local assets = {}
+			for index = 1, info.sheets do
+				assets[index] = customAsset(base .. string.sub(hash, 3, 10) .. "_" .. index .. ".png")
+				if not assets[index] then return nil end
+			end
+			info.assets = assets
+			return info
+		end
+		local found = ready()
+		if found or MotionBusy[hash] then return found end
+		MotionBusy[hash] = true
+		local ok, result = pcall(function()
+			local source = game:HttpGet("https://cdn.discordapp.com/banners/" .. owner .. "/" .. hash .. ".gif?size=256")
+			local started = os.clock()
+			local function breathe()
+				if os.clock() - started < 0.004 then return end
+				task.wait()
+				if not wanted() then error("closed", 0) end
+				started = os.clock()
+			end
+			local data, width, height, frames = readGif(source, breathe)
+			if not data or #frames < 2 or width > 512 or height > 512 then return nil end
+			local columns, lines = floor(1024 / width), floor(1024 / height)
+			local perSheet = columns * lines
+			local every = math.ceil(#frames / (perSheet * 3))
+			local count = math.ceil(#frames / every)
+			local sheets = math.ceil(count / perSheet)
+			local stride = 1 + columns * width * 3
+			local canvas = buffer.create(width * height * 3)
+			local codes = { Prefix = buffer.create(8194), Suffix = buffer.create(4097), Stack = buffer.create(4098) }
+			local u8, w8 = buffer.readu8, buffer.writeu8
+			local sheet, duration, kept = nil, 0, 0
+			local old = readTable(base .. "info.json")
+			ensureFolder(AvatarFolder)
+			for number, frame in frames do
+				duration += frame.Delay
+				local before
+				if frame.Disposal == 3 then
+					before = buffer.create(buffer.len(canvas))
+					buffer.copy(before, 0, canvas)
+				end
+				local pixels = unpackFrame(data, frame, codes, breathe)
+				local colors, clear, read = frame.Colors, frame.Clear, 0
+				local line, pass = 0, 1
+				for _ = 1, frame.H do
+					local to = ((frame.Y + line) * width + frame.X) * 3
+					for _ = 1, frame.W do
+						local color = u8(pixels, read)
+						read += 1
+						if color ~= clear and color < frame.Count then
+							local from = colors + color * 3
+							w8(canvas, to, u8(data, from))
+							w8(canvas, to + 1, u8(data, from + 1))
+							w8(canvas, to + 2, u8(data, from + 2))
+						end
+						to += 3
+					end
+					if frame.Interlaced then
+						line += pass == 1 and 8 or 2 ^ (5 - pass)
+						while line >= frame.H and pass < 4 do
+							pass += 1
+							line = 2 ^ (4 - pass)
+						end
+					else
+						line += 1
+					end
+					breathe()
+				end
+				if (number - 1) % every == 0 then
+					local slot = kept % perSheet
+					if slot == 0 then
+						local remaining = math.min(perSheet, count - kept)
+						sheet = buffer.create(stride * math.ceil(remaining / columns) * height)
+					end
+					local left, top = slot % columns, floor(slot / columns)
+					for y = 0, height - 1 do
+						buffer.copy(sheet, (top * height + y) * stride + 1 + left * width * 3, canvas, y * width * 3, width * 3)
+					end
+					kept += 1
+					if kept % perSheet == 0 or kept == count then
+						writefile(base .. string.sub(hash, 3, 10) .. "_" .. math.ceil(kept / perSheet) .. ".png", encodePng(sheet, columns * width, buffer.len(sheet) / stride, breathe))
+					end
+				end
+				if before then
+					canvas = before
+				elseif frame.Disposal == 2 then
+					for y = frame.Y, frame.Y + frame.H - 1 do buffer.fill(canvas, (y * width + frame.X) * 3, 0, frame.W * 3) end
+				end
+			end
+			writeTable(base .. "info.json", { hash = hash, sheets = sheets, count = count, width = width, height = height, columns = columns, perSheet = perSheet, duration = duration / 100 })
+			if type(old) == "table" and old.hash ~= hash and type(old.hash) == "string" and typeof(delfile) == "function" then
+				for index = 1, tonumber(old.sheets) or 0 do pcall(delfile, base .. string.sub(old.hash, 3, 10) .. "_" .. index .. ".png") end
+			end
+			return ready()
+		end)
+		MotionBusy[hash] = nil
+		return ok and result or nil
+	end
+
 	local function profileColors(discord)
 		local list = discord and type(discord.colors) == "table" and discord.colors or {}
 		local out = {}
 		for index = 1, 2 do
 			local ok, color = pcall(Color3.fromHex, list[index])
-			if ok and typeof(color) == "Color3" then out[index] = color end
+			if ok and typeof(color) == "Color3" then
+				local hue, saturation, value = color:ToHSV()
+				if saturation >= 0.3 and value >= 0.12 then out[index] = Color3.fromHSV(hue, saturation, math.max(value, 0.62)) end
+			end
 		end
-		return out[1], out[2] or out[1]
+		local main = out[1] or out[2]
+		if not main then return nil end
+		if not out[2] or main == out[2] then return main, main:Lerp(Color3.new(0, 0, 0), 0.35) end
+		return main, out[2]
 	end
 
 	local function profileKey(discord)
@@ -6526,9 +6823,14 @@ do
 		if not ok or self.Screen.Parent == nil then return end
 		local found = validProfile(data.profile, id)
 		if not found then
-			if self.Profile.Discord and not id then self:_setProfile(nil) end
+			if not id and data.linked == false and not self.Profile.Unlinked then
+				self.Profile.Unlinked = true
+				writeTable(ProfileFile, {})
+				self:_setProfile(nil)
+			end
 			return
 		end
+		self.Profile.Unlinked = false
 		if self.Profile.Discord and profileKey(self.Profile.Discord) == profileKey(found) then return end
 		writeTable(ProfileFile, found)
 		self:_setProfile(found)
@@ -6543,12 +6845,18 @@ do
 		return image, decoration, holder
 	end
 
+	local BadgeNames = {
+		nobulem = "Nobulem Staff", staff = "Discord Staff", partner = "Partnered Server Owner", moderator = "Moderator Programs Alumni", hypesquad = "HypeSquad Events",
+		bravery = "HypeSquad Bravery", brilliance = "HypeSquad Brilliance", balance = "HypeSquad Balance", bughunter = "Bug Hunter", bughunter2 = "Bug Hunter Gold",
+		activedev = "Active Developer", botdev = "Early Verified Bot Developer", early = "Early Supporter", nitro = "Nitro", boost = "Nobulem Server Booster",
+	}
+
 	local function buildCard(win, profile)
 		local pad = Metrics.Pad
 		local primary, secondary
 		local function first() return primary or Current.Accent end
 		local function second() return secondary or Current.Accent end
-		local frame, body = win:_popupFrame(CardW, 200)
+		local frame, body, controls = win:_popupFrame(CardW, 200)
 		local card = { Frame = frame, Fader = newFader(frame) }
 		local painted = {}
 		local function follow(inst, prop, value)
@@ -6556,7 +6864,7 @@ do
 			table.insert(painted, inst)
 		end
 		local tint = new("Frame", { BackgroundTransparency = 0, BackgroundColor3 = Color3.new(1, 1, 1), Size = Dim2(1, 0, 1, 0), Radius = Metrics.PopupRadius }, body)
-		local tintShade = new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new(0.68, 0.84) }, tint)
+		local tintShade = new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new(0.5, 0.58) }, tint)
 		follow(tintShade, "Color", function() return ColorSequence.new(first(), second()) end)
 		local clip = new("Frame", { Size = Dim2(1, 0, 0, BannerH), ClipsDescendants = true }, body)
 		local banner = new("Frame", { BackgroundTransparency = 0, BackgroundColor3 = Color3.new(1, 1, 1), Size = Dim2(1, 0, 0, BannerH + 12), Radius = Metrics.PopupRadius }, clip)
@@ -6566,6 +6874,28 @@ do
 			return ColorSequence.new({ ColorSequenceKeypoint.new(0, a), ColorSequenceKeypoint.new(0.5, a:Lerp(b, 0.5)), ColorSequenceKeypoint.new(1, b:Lerp(Current.Background, 0.45)) })
 		end)
 		local picture = new("ImageLabel", { Size = Dim2(1, 0, 0, BannerH + 12), ScaleType = Enum.ScaleType.Crop, Radius = Metrics.PopupRadius, Visible = false, ZIndex = 2 }, clip)
+		local motion, reels, reelAt = nil, {}, 0
+		for index = 1, 3 do reels[index] = new("ImageLabel", { Size = Dim2(1, 0, 0, BannerH + 12), ScaleType = Enum.ScaleType.Stretch, Radius = Metrics.PopupRadius, Visible = false, ZIndex = 3 }, clip) end
+		local function roll(info)
+			motion, reelAt = info, os.clock()
+			for index, reel in reels do
+				reel.Visible = info ~= nil and info.assets[index] ~= nil
+				reel.Image = info and info.assets[index] or ""
+			end
+		end
+		function card.Roll()
+			if not motion then return end
+			local frame = floor((os.clock() - reelAt) / motion.duration * motion.count) % motion.count
+			if frame == motion.Shown then return end
+			motion.Shown = frame
+			local slot, active = frame % motion.perSheet, floor(frame / motion.perSheet) + 1
+			local wide = math.min(motion.width, motion.height * CardW / (BannerH + 12))
+			local tall = math.min(motion.height, motion.width * (BannerH + 12) / CardW)
+			local reel = reels[active]
+			reel.ImageRectSize = Vec2(wide - 1, tall - 1)
+			reel.ImageRectOffset = Vec2((slot % motion.columns) * motion.width + (motion.width - wide) / 2 + 0.5, floor(slot / motion.columns) * motion.height + (motion.height - tall) / 2 + 0.5)
+			for index, other in reels do other.ZIndex = index == active and 4 or 3 end
+		end
 		local stroke = body:FindFirstChildOfClass("UIStroke")
 		if stroke then follow(stroke, "Color", function() return primary and Current.Outline:Lerp(primary, 0.55) or Current.Outline end) end
 
@@ -6578,6 +6908,41 @@ do
 		local tagText = label(tag, { Raw = "name", Text = "", TextSize = 11, Weight = Enum.FontWeight.SemiBold, X = 21, RowH = 18, W = 60 })
 		local handle = label(body, { Raw = "name", Fg = "InactiveText", TextSize = 12, X = pad + 2, Y = BannerH + 63, Right = pad, Truncate = Enum.TextTruncate.AtEnd })
 		follow(handle, "TextColor3", function() return primary and Current.InactiveText:Lerp(Current.Text, 0.35) or Current.InactiveText end)
+
+		local tip = new("Frame", { Bg = "Background", BackgroundTransparency = 0, AnchorPoint = Vec2(0, 1), Radius = 6, Border = "Outline", Visible = false, ZIndex = 20 }, body)
+		local tipName = label(tip, { Raw = "name", Text = "", TextSize = 12, Weight = Enum.FontWeight.SemiBold, X = 8, Y = 5, RowH = 15, W = 220 })
+		local tipInfo = label(tip, { Raw = "name", Text = "", Fg = "InactiveText", TextSize = 11, X = 8, Y = 20, RowH = 14, W = 220 })
+		local tipFor
+		local function fitTip()
+			if not tipFor or not tipFor.Parent then tip.Visible = false return end
+			local detailed = tipInfo.Text ~= ""
+			local width = math.ceil(math.max(tipName.TextBounds.X, detailed and tipInfo.TextBounds.X or 0)) + 17
+			local center = CardW - pad - badges.Size.X.Offset + tipFor.Position.X.Offset + tipFor.Size.X.Offset / 2
+			tip.Size = Offset(width, detailed and 40 or 25)
+			tip.Position = Offset(math.clamp(round(center - width / 2), 6, math.max(6, CardW - 6 - width)), BannerH + 5)
+			tip.Visible = true
+		end
+		tipName:GetPropertyChangedSignal("TextBounds"):Connect(fitTip)
+		tipInfo:GetPropertyChangedSignal("TextBounds"):Connect(fitTip)
+		local function describe(entry)
+			local title = BadgeNames[entry.id] or "Badge"
+			if type(entry.since) ~= "number" then return title, "" end
+			local months = floor((os.time() - entry.since) / 2629800)
+			local span = months < 1 and "Less Than A Month" or months == 1 and "1 Month" or months .. " Months"
+			return title, "Since " .. os.date("%d %b %Y", entry.since) .. ", " .. span
+		end
+		local function showTip(hit, entry)
+			tipFor = hit
+			local title, detail = describe(entry)
+			setText(tipName, title)
+			setText(tipInfo, detail)
+			fitTip()
+		end
+		local function hideTip(hit)
+			if hit and tipFor ~= hit then return end
+			tipFor = nil
+			tip.Visible = false
+		end
 
 		local function arrange()
 			local room = CardW - pad * 2 - 4
@@ -6599,12 +6964,20 @@ do
 		function profile.Paint(discord)
 			primary, secondary = profileColors(discord)
 			for _, inst in painted do refresh(inst) end
+			tintShade.Transparency = primary and NumberSequence.new(0.5, 0.58) or NumberSequence.new(0.76, 0.88)
 		end
 
 		function profile.Load(load, discord)
 			local info = discord or {}
 			load(info.banner, function(asset)
 				picture.Image, picture.Visible = asset or "", asset ~= nil
+			end)
+			roll(nil)
+			local version = profile.Version
+			local function current() return profile.Version == version and win.Screen.Parent ~= nil end
+			task.spawn(function()
+				local found = discordMotion(info.banner, current)
+				if found and current() then roll(found) end
 			end)
 			load(info.decoration, function(asset)
 				for _, view in profile.Views do view.Decoration.Image, view.Decoration.Visible = asset or "", asset ~= nil end
@@ -6621,14 +6994,15 @@ do
 				tagIcon.Image, tagIcon.Visible = asset or "", asset ~= nil
 				arrange()
 			end)
-			for _, child in badges:GetChildren() do if child:IsA("ImageLabel") then child:Destroy() end end
+			hideTip()
+			for _, child in badges:GetChildren() do if child:IsA("TextButton") then child:Destroy() end end
 			badges.Visible = false
 			local ready, list = {}, type(info.badges) == "table" and info.badges or {}
 			local function show()
 				local count = 0
 				for index = 1, math.min(#list, 7) do
 					if ready[index] then
-						ready[index].Position = Offset(6 + count * 22, 4)
+						ready[index].Position = Offset(4 + count * 22, 0)
 						count += 1
 					end
 				end
@@ -6639,7 +7013,11 @@ do
 				if type(entry) == "table" then
 					local function add(asset)
 						if not asset or asset == "" then return end
-						ready[index] = new("ImageLabel", { Image = asset, Size = Offset(18, 18), ScaleType = Enum.ScaleType.Fit }, badges)
+						local hit = new("TextButton", { Size = Offset(22, 26) }, badges)
+						new("ImageLabel", { Image = asset, Position = Offset(2, 4), Size = Offset(18, 18), ScaleType = Enum.ScaleType.Fit }, hit)
+						hoverable(hit, function() showTip(hit, entry) end, function() hideTip(hit) end)
+						hit.MouseButton1Click:Connect(function() showTip(hit, entry) end)
+						ready[index] = hit
 						show()
 					end
 					if entry.id == "nobulem" then add(win.Logo) else load(entry.icon, add) end
@@ -6657,6 +7035,26 @@ do
 			rows[title] = { Frame = row, Value = value }
 		end
 		table.insert(profile.Views, { Name = name, Handle = handle, Image = image, Decoration = decoration })
+
+		local linkW = CardW - pad * 2
+		local link = new("Frame", { Size = Offset(linkW, 78), Visible = false }, body)
+		new("Frame", { Bg = "Outline", Size = Dim2(1, 0, 0, 1) }, link)
+		label(link, { Text = "Link Your Discord", Weight = Enum.FontWeight.SemiBold, X = 2, Y = 8, RowH = 16, W = linkW - 4 })
+		label(link, { Fg = "InactiveText", Text = "Add your key at nobulem.com/account", TextSize = 12, X = 2, Y = 25, RowH = 16, W = linkW - 4 })
+		local copy = new("TextButton", { Bg = "Accent", BackgroundTransparency = 0, Position = Offset(0, 48), Size = Offset(linkW, 28), Radius = Metrics.Radius, Border = "Outline" }, link)
+		addGradient(copy)
+		local copyText = centeredLabel(copy, linkW, { Text = "Copy Link", RowH = 28 })
+		table.insert(controls, copy)
+		local copies = 0
+		copy.MouseButton1Click:Connect(function()
+			local copied = typeof(setclipboard) == "function" and pcall(setclipboard, "https://nobulem.com/account")
+			copies += 1
+			local version = copies
+			setText(copyText, copied and "Copied, Open It In Your Browser" or "Open nobulem.com/account")
+			task.delay(4, function()
+				if copies == version and copy.Parent then setText(copyText, "Copy Link") end
+			end)
+		end)
 
 		function card.Tick()
 			setText(rows.Session.Value, sessionText())
@@ -6677,7 +7075,16 @@ do
 					y += Metrics.Row + 4
 				end
 			end
+			link.Visible = profile.Unlinked == true and profile.Discord == nil
+			if link.Visible then
+				link.Position = Offset(pad, y + 4)
+				y += 86
+			end
+			local grown = y + pad - 4 - frame.Size.Y.Offset
 			frame.Size = Offset(CardW, y + pad - 4)
+			if grown ~= 0 and win.ActivePopup == card and card.Anchor == win.ProfileButton then
+				frame.Position = Offset(frame.Position.X.Offset, math.max(8, frame.Position.Y.Offset - grown))
+			end
 		end
 		profile.Card = card
 	end
@@ -6721,6 +7128,7 @@ do
 		local clock = 0
 		local function step(dt)
 			clock += dt
+			if self.ActivePopup == profile.Card then profile.Card.Roll() end
 			if clock < 1 then return end
 			clock = 0
 			if self.ActivePopup == profile.Card then
