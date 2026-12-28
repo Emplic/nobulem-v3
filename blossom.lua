@@ -2986,9 +2986,10 @@ function Window:_flushThemeColors(dt)
 end
 
 function Window:SetCasing(name, silent)
-	self.ChosenCasing = name
+	if not table.find(Casings, name) then return end
 	Casing = name
 	applyTextSettings()
+	if self.CasingDrop and self.CasingDrop.Value ~= name then self.CasingDrop:Set(name, true) end
 	if not silent then self:Notify(('Set casing to "%s".'):format(name)) end
 end
 
@@ -4967,7 +4968,10 @@ function Window:BuildSettings(tab)
 		self:_applyWaifu()
 	end })
 	theming:Toggle({ Name = "Speech Bubbles", Default = self:GetLook("Bubbles"), NoSave = true, Callback = function(value) self:SetLook("Bubbles", value) end })
-	theming:Dropdown({ Name = "Casing", Options = Casings, Default = self.ChosenCasing or "Lower Case", NoSave = true, Callback = function(value) self:SetCasing(value) end })
+	self.CasingDrop = theming:Dropdown({ Name = "Casing", Options = Casings, Default = Casing, NoSave = true, Callback = function(value)
+		self:SetLook("Casing", value)
+		self:SetCasing(value)
+	end })
 	theming:Toggle({ Name = "Corner Gradient", Default = self:GetLook("Gradient"), NoSave = true, Callback = function(value) self:SetLook("Gradient", value) end })
 	theming:Toggle({ Name = "Falling Diamonds", Default = self:GetLook("Diamonds"), NoSave = true, Callback = function(value) self:SetLook("Diamonds", value) end })
 	theming:Toggle({ Name = "Window Glow", Default = self:GetLook("Glow"), NoSave = true, Callback = function(value) self:SetLook("Glow", value) end })
@@ -6339,7 +6343,7 @@ do
 	local LookFile = "nobulem/look.json"
 	local ProfileFile = "nobulem/discord.json"
 	local AvatarFolder = "nobulem_assets/discord"
-	local StripH, StatsH, CardW, BarCount = 50, 58, 230, 26
+	local StripH, StatsH, CardW, BannerH, BarCount = 50, 58, 280, 96, 26
 	local Started = os.clock()
 
 	local function readTable(path)
@@ -6356,7 +6360,7 @@ do
 		end)
 	end
 
-	local Look = { Glow = true, GlowStrength = 60, Profile = true, Stats = true, Gradient = true, Diamonds = true, Theme = "", Layout = "Sidebar", Waifu = "Auto", Bubbles = true }
+	local Look = { Glow = true, GlowStrength = 60, Profile = true, Stats = true, Gradient = true, Diamonds = true, Theme = "", Casing = "Lower Case", Layout = "Sidebar", Waifu = "Auto", Bubbles = true }
 	for key, value in readTable(LookFile) or {} do
 		if type(Look[key]) == type(value) then Look[key] = value end
 	end
@@ -6433,11 +6437,13 @@ do
 		return ok and type(name) == "string" and name ~= "" and name or nil
 	end
 
-	local function discordAvatar(url)
+	local function discordImage(url)
 		if type(url) ~= "string" or not hasFileApi() then return nil end
-		local tail = string.match(url, "^https://cdn%.discordapp%.com/([%w_/]+)%.png%?size=128$")
+		local tail, query = string.match(url, "^https://cdn%.discordapp%.com/([%w_/%-]+)%.png([%w%?=&]*)$")
 		if not tail then return nil end
-		local path = AvatarFolder .. "/" .. string.gsub(tail, "/", "_") .. ".png"
+		local size = string.match(query, "size=(%d+)")
+		local suffix = size and size ~= "128" and "_" .. size or ""
+		local path = AvatarFolder .. "/" .. string.gsub(tail, "/", "_") .. suffix .. ".png"
 		local ok, cached = pcall(isfile, path)
 		if not (ok and cached) then
 			local fetched, body = pcall(function() return game:HttpGet(url) end)
@@ -6446,6 +6452,28 @@ do
 			if not pcall(writefile, path, body) then return nil end
 		end
 		return customAsset(path)
+	end
+
+	local function profileColors(discord)
+		local list = discord and type(discord.colors) == "table" and discord.colors or {}
+		local out = {}
+		for index = 1, 2 do
+			local ok, color = pcall(Color3.fromHex, list[index])
+			if ok and typeof(color) == "Color3" then out[index] = color end
+		end
+		return out[1], out[2] or out[1]
+	end
+
+	local function profileKey(discord)
+		if not discord then return "" end
+		local tag = type(discord.tag) == "table" and discord.tag or {}
+		local parts = { discord.name, discord.username, discord.avatar, discord.banner, discord.decoration, discord.nameplate, tag.text, tag.icon }
+		local text = {}
+		for index = 1, 8 do text[index] = tostring(parts[index]) end
+		for _, list in { discord.colors or {}, discord.badges or {} } do
+			for _, entry in list do table.insert(text, type(entry) == "table" and tostring(entry.id) .. tostring(entry.icon) or tostring(entry)) end
+		end
+		return table.concat(text, "|")
 	end
 
 	function Window:_setProfile(discord)
@@ -6459,13 +6487,23 @@ do
 		for _, view in profile.Views do
 			setText(view.Name, name)
 			setText(view.Handle, handle)
-			view.Image.Image = ("rbxthumb://type=AvatarHeadShot&id=%d&w=150&h=150"):format(player.UserId)
+			if not discord or view.Image.Image == "" then
+				view.Image.Image = ("rbxthumb://type=AvatarHeadShot&id=%d&w=150&h=150"):format(player.UserId)
+			end
 		end
+		profile.Paint(discord)
 		profile.Sync()
+		local function load(url, apply)
+			task.spawn(function()
+				local asset = url and discordImage(url) or nil
+				if profile.Version ~= version or self.Screen.Parent == nil then return end
+				apply(asset)
+			end)
+		end
+		profile.Load(load, discord)
 		if not discord then return end
-		task.spawn(function()
-			local asset = discordAvatar(discord.avatar)
-			if not asset or profile.Version ~= version or self.Screen.Parent == nil then return end
+		load(discord.avatar, function(asset)
+			if not asset then return end
 			for _, view in profile.Views do view.Image.Image = asset end
 		end)
 	end
@@ -6482,15 +6520,16 @@ do
 		return type(data) == "table" and type(data.id) == "string" and (id == nil or data.id == id) and type(data.username) == "string" and type(data.name) == "string" and data or nil
 	end
 
-	function Window:_loadDiscord(id, cached)
+	function Window:_loadDiscord(id)
+		self.Profile.Checked = os.clock()
 		local ok, data = self:_cloud("GET", id and "/discord/user/" .. id or "/discord/me")
 		if not ok or self.Screen.Parent == nil then return end
 		local found = validProfile(data.profile, id)
 		if not found then
-			if cached and not id then self:_setProfile(nil) end
+			if self.Profile.Discord and not id then self:_setProfile(nil) end
 			return
 		end
-		if cached and cached.name == found.name and cached.username == found.username and cached.avatar == found.avatar then return end
+		if self.Profile.Discord and profileKey(self.Profile.Discord) == profileKey(found) then return end
 		writeTable(ProfileFile, found)
 		self:_setProfile(found)
 	end
@@ -6498,20 +6537,117 @@ do
 	local function avatar(parent, x, y, size, ring)
 		local holder = new("Frame", { Bg = ring and "Background" or "Element", Position = Offset(x, y), Size = Offset(size, size), Radius = FULL, Border = not ring and "Outline" or nil }, parent)
 		local inset = ring and 4 or 0
-		return new("ImageLabel", { Bg = "Element", Position = Offset(inset, inset), Size = Offset(size - inset * 2, size - inset * 2), Radius = FULL }, holder)
+		local image = new("ImageLabel", { Bg = "Element", Position = Offset(inset, inset), Size = Offset(size - inset * 2, size - inset * 2), Radius = FULL }, holder)
+		local wide = round((size - inset * 2) * 1.2)
+		local decoration = new("ImageLabel", { AnchorPoint = Vec2(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = Offset(wide, wide), Visible = false, ZIndex = 3 }, holder)
+		return image, decoration, holder
 	end
 
 	local function buildCard(win, profile)
 		local pad = Metrics.Pad
+		local primary, secondary
+		local function first() return primary or Current.Accent end
+		local function second() return secondary or Current.Accent end
 		local frame, body = win:_popupFrame(CardW, 200)
 		local card = { Frame = frame, Fader = newFader(frame) }
-		local clip = new("Frame", { Size = Dim2(1, 0, 0, 50), ClipsDescendants = true }, body)
-		local banner = new("Frame", { Bg = "Accent", Size = Dim2(1, 0, 0, 62), Radius = Metrics.PopupRadius }, clip)
-		new("UIGradient", { Rotation = 24, Transparency = NumberSequence.new(0.1, 0.8) }, banner)
-		local image = avatar(body, pad, 24, 56, true)
-		local name = label(body, { Raw = "name", TextSize = 16, Weight = Enum.FontWeight.Bold, X = pad + 2, Y = 84, RowH = 20, Right = pad, Truncate = Enum.TextTruncate.AtEnd })
-		local handle = label(body, { Raw = "name", Fg = "InactiveText", TextSize = 12, X = pad + 2, Y = 103, Right = pad, Truncate = Enum.TextTruncate.AtEnd })
-		new("Frame", { Bg = "Outline", Position = Offset(pad, 127), Size = Dim2(1, -pad * 2, 0, 1) }, body)
+		local painted = {}
+		local function follow(inst, prop, value)
+			bind(inst, prop, value)
+			table.insert(painted, inst)
+		end
+		local tint = new("Frame", { BackgroundTransparency = 0, BackgroundColor3 = Color3.new(1, 1, 1), Size = Dim2(1, 0, 1, 0), Radius = Metrics.PopupRadius }, body)
+		local tintShade = new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new(0.68, 0.84) }, tint)
+		follow(tintShade, "Color", function() return ColorSequence.new(first(), second()) end)
+		local clip = new("Frame", { Size = Dim2(1, 0, 0, BannerH), ClipsDescendants = true }, body)
+		local banner = new("Frame", { BackgroundTransparency = 0, BackgroundColor3 = Color3.new(1, 1, 1), Size = Dim2(1, 0, 0, BannerH + 12), Radius = Metrics.PopupRadius }, clip)
+		local bannerShade = new("UIGradient", { Rotation = 24 }, banner)
+		follow(bannerShade, "Color", function()
+			local a, b = first(), second()
+			return ColorSequence.new({ ColorSequenceKeypoint.new(0, a), ColorSequenceKeypoint.new(0.5, a:Lerp(b, 0.5)), ColorSequenceKeypoint.new(1, b:Lerp(Current.Background, 0.45)) })
+		end)
+		local picture = new("ImageLabel", { Size = Dim2(1, 0, 0, BannerH + 12), ScaleType = Enum.ScaleType.Crop, Radius = Metrics.PopupRadius, Visible = false, ZIndex = 2 }, clip)
+		local stroke = body:FindFirstChildOfClass("UIStroke")
+		if stroke then follow(stroke, "Color", function() return primary and Current.Outline:Lerp(primary, 0.55) or Current.Outline end) end
+
+		local image, decoration, holder = avatar(body, pad, BannerH - 40, 76, true)
+		follow(holder, "BackgroundColor3", function() return primary and Current.Background:Lerp(primary, 0.32) or Current.Background end)
+		local badges = new("Frame", { Bg = "Background", BackgroundTransparency = 0.35, AnchorPoint = Vec2(1, 0), Position = Dim2(1, -pad, 0, BannerH + 9), Size = Offset(0, 26), Radius = 6, Visible = false }, body)
+		local name = label(body, { Raw = "name", TextSize = 18, Weight = Enum.FontWeight.Bold, X = pad + 2, Y = BannerH + 42, RowH = 22, W = CardW - pad * 2 - 4, Truncate = Enum.TextTruncate.AtEnd })
+		local tag = new("Frame", { Bg = "Background", BackgroundTransparency = 0.35, Position = Offset(0, BannerH + 45), Size = Offset(40, 18), Radius = 4, Visible = false }, body)
+		local tagIcon = new("ImageLabel", { Position = Offset(4, 2), Size = Offset(14, 14) }, tag)
+		local tagText = label(tag, { Raw = "name", Text = "", TextSize = 11, Weight = Enum.FontWeight.SemiBold, X = 21, RowH = 18, W = 60 })
+		local handle = label(body, { Raw = "name", Fg = "InactiveText", TextSize = 12, X = pad + 2, Y = BannerH + 63, Right = pad, Truncate = Enum.TextTruncate.AtEnd })
+		follow(handle, "TextColor3", function() return primary and Current.InactiveText:Lerp(Current.Text, 0.35) or Current.InactiveText end)
+
+		local function arrange()
+			local room = CardW - pad * 2 - 4
+			local chip = 0
+			if tag.Visible then
+				local x = tagIcon.Visible and 21 or 6
+				tagText.Position = Offset(x, tagText.Position.Y.Offset)
+				chip = x + math.ceil(tagText.TextBounds.X) + 6
+				tag.Size = Offset(chip, 18)
+				chip += 8
+			end
+			local width = math.min(math.ceil(name.TextBounds.X) + 1, room - chip)
+			tag.Position = Offset(pad + 2 + width + 8, tag.Position.Y.Offset)
+			name.Size = Offset(chip > 0 and width or room, name.Size.Y.Offset)
+		end
+		name:GetPropertyChangedSignal("TextBounds"):Connect(arrange)
+		tagText:GetPropertyChangedSignal("TextBounds"):Connect(arrange)
+
+		function profile.Paint(discord)
+			primary, secondary = profileColors(discord)
+			for _, inst in painted do refresh(inst) end
+		end
+
+		function profile.Load(load, discord)
+			local info = discord or {}
+			load(info.banner, function(asset)
+				picture.Image, picture.Visible = asset or "", asset ~= nil
+			end)
+			load(info.decoration, function(asset)
+				for _, view in profile.Views do view.Decoration.Image, view.Decoration.Visible = asset or "", asset ~= nil end
+			end)
+			load(info.nameplate, function(asset)
+				profile.Plate.Image, profile.Plate.Visible = asset or "", asset ~= nil
+			end)
+			local guild = type(info.tag) == "table" and type(info.tag.text) == "string" and info.tag or nil
+			tag.Visible, tagIcon.Visible = guild ~= nil, false
+			name.Size = Offset(CardW - pad * 2 - 4, name.Size.Y.Offset)
+			setText(tagText, guild and guild.text or "")
+			arrange()
+			load(guild and guild.icon, function(asset)
+				tagIcon.Image, tagIcon.Visible = asset or "", asset ~= nil
+				arrange()
+			end)
+			for _, child in badges:GetChildren() do if child:IsA("ImageLabel") then child:Destroy() end end
+			badges.Visible = false
+			local ready, list = {}, type(info.badges) == "table" and info.badges or {}
+			local function show()
+				local count = 0
+				for index = 1, math.min(#list, 7) do
+					if ready[index] then
+						ready[index].Position = Offset(6 + count * 22, 4)
+						count += 1
+					end
+				end
+				badges.Size, badges.Visible = Offset(count * 22 + 8, 26), count > 0
+			end
+			for index = 1, math.min(#list, 7) do
+				local entry = list[index]
+				if type(entry) == "table" then
+					local function add(asset)
+						if not asset or asset == "" then return end
+						ready[index] = new("ImageLabel", { Image = asset, Size = Offset(18, 18), ScaleType = Enum.ScaleType.Fit }, badges)
+						show()
+					end
+					if entry.id == "nobulem" then add(win.Logo) else load(entry.icon, add) end
+				end
+			end
+		end
+
+		new("Frame", { Bg = "Outline", Position = Offset(pad, BannerH + 87), Size = Dim2(1, -pad * 2, 0, 1) }, body)
 		local rows = {}
 		for _, title in { "Roblox", "Key", "Session", "Executor" } do
 			local row = new("Frame", { Size = Dim2(1, -pad * 2 - 4, 0, Metrics.Row) }, body)
@@ -6520,7 +6656,7 @@ do
 			value.TextXAlignment = Enum.TextXAlignment.Right
 			rows[title] = { Frame = row, Value = value }
 		end
-		table.insert(profile.Views, { Name = name, Handle = handle, Image = image })
+		table.insert(profile.Views, { Name = name, Handle = handle, Image = image, Decoration = decoration })
 
 		function card.Tick()
 			setText(rows.Session.Value, sessionText())
@@ -6533,7 +6669,7 @@ do
 			rows.Roblox.Frame.Visible = profile.Discord ~= nil
 			rows.Key.Frame.Visible = keyText() ~= nil
 			rows.Executor.Frame.Visible = executorName() ~= nil
-			local y = 136
+			local y = BannerH + 96
 			for _, title in { "Roblox", "Key", "Session", "Executor" } do
 				local row = rows[title].Frame
 				if row.Visible then
@@ -6556,10 +6692,13 @@ do
 		self.ProfileButton = button
 		local hovering = false
 		bind(button, "BackgroundColor3", "HoveredElement")
-		local image = avatar(button, 5, 5, 28)
+		local plateClip = new("Frame", { Size = Dim2(1, 0, 1, 0), ClipsDescendants = true, ZIndex = 0 }, strip)
+		profile.Plate = new("ImageLabel", { AnchorPoint = Vec2(1, 0), Position = Dim2(1, 0, 0, 1), Size = Offset(floor((StripH - 1) * 672 / 126), StripH - 1), Visible = false }, plateClip)
+		new("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.46, 1), NumberSequenceKeypoint.new(1, 0.25) }) }, profile.Plate)
+		local image, decoration = avatar(button, 5, 5, 28)
 		local name = label(button, { Raw = "name", TextSize = 13, X = 40, Y = 4, RowH = 16, Right = 3, Truncate = Enum.TextTruncate.AtEnd })
 		local handle = label(button, { Raw = "name", Fg = "InactiveText", TextSize = 11, X = 40, Y = 19, RowH = 14, Right = 3, Truncate = Enum.TextTruncate.AtEnd })
-		table.insert(profile.Views, { Name = name, Handle = handle, Image = image })
+		table.insert(profile.Views, { Name = name, Handle = handle, Image = image, Decoration = decoration })
 		local function paint()
 			animate(button, "BackgroundTransparency", hovering and 0.45 or 1, "Fast")
 		end
@@ -6567,19 +6706,27 @@ do
 		buildCard(self, profile)
 		button.MouseButton1Click:Connect(function()
 			profile.Sync()
+			profile.Refresh(30)
 			local p = button.AbsolutePosition
 			self:_openPopup(profile.Card, button, Vec2(p.X, p.Y - profile.Card.Frame.Size.Y.Offset - 10))
 		end)
 		local id = discordId(self)
 		local cached = validProfile(readTable(ProfileFile), id)
 		self:_setProfile(cached)
-		if self:CloudAvailable() then task.spawn(function() self:_loadDiscord(id, cached) end) end
+		function profile.Refresh(age)
+			if not self:CloudAvailable() or os.clock() - (profile.Checked or 0) < age then return end
+			task.spawn(function() self:_loadDiscord(id) end)
+		end
+		if self:CloudAvailable() then task.spawn(function() self:_loadDiscord(id) end) end
 		local clock = 0
 		local function step(dt)
 			clock += dt
 			if clock < 1 then return end
 			clock = 0
-			if self.ActivePopup == profile.Card then profile.Card.Tick() end
+			if self.ActivePopup == profile.Card then
+				profile.Card.Tick()
+				profile.Refresh(60)
+			end
 		end
 		Jobs[step] = true
 		table.insert(self.Jobs, step)
@@ -6666,7 +6813,7 @@ do
 		Halloween = { Scene = "Halloween", Waifu = "Witch", Lines = { "Boo!", "Trick or treat!", "Got candy?", "Spooky aim!" }, Line = RGB(140, 74, 0), Title = "Accent", TitleRight = RGB(70, 30, 4), Pattern = RGB(33, 28, 25), Card = 0.3 },
 		Xmas = { Scene = "Xmas", Waifu = "Snowman", Lines = { "Merry Xmas!", "Let it snow!", "Ho ho ho!", "Stay frosty!" }, Line = RGB(96, 104, 110), Root = 0.1, Surface = 0.35, Card = 0.45, Pill = RGB(200, 205, 207), Risky = RGB(158, 20, 30) },
 	}
-	Window.Waifus = { "Anime Girl", "Cat Girl", "Fox Girl", "Demon Girl", "Witch", "Santa Girl", "Anime Boy", "Cat Boy", "Black Cat", "Ghost", "Snowman" }
+	Window.Waifus = { "Anime Girl", "Cat Girl", "Fox Girl", "Demon Girl", "Witch", "Santa Girl", "Vesper", "Suzu", "Noa", "Kiri", "Yuzu", "Rin", "Anime Boy", "Cat Boy", "Black Cat", "Ghost", "Snowman" }
 	local Lines = { "Good luck!", "Nice shot!", "Hi there!", "Miss me?", "Too easy!", "You got this!" }
 
 	local function fetch(name, callback)
@@ -6831,6 +6978,7 @@ do
 		end
 		profile.MouseButton1Click:Connect(function()
 			self.Profile.Sync()
+			self.Profile.Refresh(30)
 			local p = profile.AbsolutePosition
 			self:_openPopup(self.Profile.Card, profile, Vec2(p.X + profile.AbsoluteSize.X - self.Profile.Card.Frame.Size.X.Offset, p.Y + 44))
 		end)
@@ -6877,11 +7025,6 @@ do
 		local style = Window.Styles[self.ThemeName]
 		local flat = self:GetLook("Layout") == "Top Bar"
 		self.Style = style
-		local casing = style and "Normal" or self.ChosenCasing or "Lower Case"
-		if casing ~= Casing then
-			Casing = casing
-			applyTextSettings()
-		end
 		if flat ~= self.Flat then
 			self.Flat = flat
 			self.Chrome = flat and TopH + FootH or 0
@@ -7230,6 +7373,8 @@ function Blossom.new(options)
 	local savedTheme = Window:GetLook("Theme")
 	local startTheme = Themes[savedTheme] and savedTheme or options.Theme and Themes[options.Theme] and options.Theme or DefaultTheme
 	for key, value in Themes[startTheme] do Current[key] = value end
+	local savedCasing = Window:GetLook("Casing")
+	if table.find(Casings, savedCasing) then Casing = savedCasing end
 	Metrics.ContentX = Metrics.SidebarW + 1
 	if options.Font then FontFamily = Fonts[options.Font] or options.Font end
 	local minSize = options.MinSize or Vec2(Metrics.MinWindowW, Metrics.MinWindowH)
