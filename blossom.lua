@@ -117,7 +117,7 @@ local Themes = {
 		Text = RGB(44, 46, 54), InactiveText = RGB(140, 142, 150), Accent = RGB(133, 176, 255), Element = RGB(255, 255, 255),
 		Gradient = RGB(214, 218, 226), Shadow = RGB(120, 120, 120), HoveredElement = RGB(255, 255, 255),
 	},
-	Christmas = {
+	["Legacy Christmas"] = {
 		Background = RGB(13, 13, 14), Tab = RGB(9, 9, 10), Outline = RGB(40, 40, 44), Inline = RGB(21, 21, 23),
 		Text = RGB(238, 238, 242), InactiveText = RGB(122, 122, 130), Accent = RGB(255, 46, 151), Element = RGB(22, 22, 24),
 		Gradient = RGB(170, 170, 176), Shadow = RGB(0, 0, 0), HoveredElement = RGB(40, 40, 44),
@@ -128,7 +128,8 @@ local Themes = {
 		Gradient = RGB(190, 190, 190), Shadow = RGB(0, 0, 0), HoveredElement = RGB(67, 70, 72),
 	},
 }
-local ThemeOrder = { "Nobulem", "Valentine's Day", "Halloween", "Xmas", "Blossom", "Afterglow", "Frostbite", "Volt", "Obsidian", "Sakura Drift", "Neon Mirage", "Copper Dust", "Abyss", "Porcelain", "Graphite", "Christmas" }
+setmetatable(Themes, { __index = function(themes, name) return name == "Christmas" and rawget(themes, "Legacy Christmas") or nil end })
+local ThemeOrder = { "Nobulem", "Valentine's Day", "Halloween", "Xmas", "Blossom", "Afterglow", "Frostbite", "Volt", "Obsidian", "Sakura Drift", "Neon Mirage", "Copper Dust", "Abyss", "Porcelain", "Graphite", "Legacy Christmas" }
 local ThemeKeys = {
 	{ "Background", "Background" }, { "Tab", "Tab" }, { "Outline", "Outline" }, { "Inline", "Inline" },
 	{ "Text", "Text" }, { "Inactive Text", "InactiveText" }, { "Accent", "Accent" }, { "Element", "Element" },
@@ -2946,6 +2947,7 @@ function Window:NotifyError(text, duration)
 end
 
 function Window:ApplyTheme(name, silent)
+	if name == "Christmas" then name = "Legacy Christmas" end
 	local theme = Themes[name]
 	if not theme then return end
 	for key, value in theme do Current[key] = value end
@@ -6158,7 +6160,7 @@ end
 
 function Window:_applySeason()
 	local festive = self.SnowOption
-	if festive == nil then festive = self.ThemeName == "Christmas" and not touchOnly() end
+	if festive == nil then festive = self.ThemeName == "Legacy Christmas" and not touchOnly() end
 	self:SetSnow(festive)
 	self:SetDecor(festive)
 	if self.SnowToggle then self.SnowToggle:Set(festive, true) end
@@ -6873,29 +6875,9 @@ do
 			local a, b = first(), second()
 			return ColorSequence.new({ ColorSequenceKeypoint.new(0, a), ColorSequenceKeypoint.new(0.5, a:Lerp(b, 0.5)), ColorSequenceKeypoint.new(1, b:Lerp(Current.Background, 0.45)) })
 		end)
-		local picture = new("ImageLabel", { Size = Dim2(1, 0, 0, BannerH + 12), ScaleType = Enum.ScaleType.Crop, Radius = Metrics.PopupRadius, Visible = false, ZIndex = 2 }, clip)
-		local motion, reels, reelAt = nil, {}, 0
-		for index = 1, 3 do reels[index] = new("ImageLabel", { Size = Dim2(1, 0, 0, BannerH + 12), ScaleType = Enum.ScaleType.Stretch, Radius = Metrics.PopupRadius, Visible = false, ZIndex = 3 }, clip) end
-		local function roll(info)
-			motion, reelAt = info, os.clock()
-			for index, reel in reels do
-				reel.Visible = info ~= nil and info.assets[index] ~= nil
-				reel.Image = info and info.assets[index] or ""
-			end
-		end
-		function card.Roll()
-			if not motion then return end
-			local frame = floor((os.clock() - reelAt) / motion.duration * motion.count) % motion.count
-			if frame == motion.Shown then return end
-			motion.Shown = frame
-			local slot, active = frame % motion.perSheet, floor(frame / motion.perSheet) + 1
-			local wide = math.min(motion.width, motion.height * CardW / (BannerH + 12))
-			local tall = math.min(motion.height, motion.width * (BannerH + 12) / CardW)
-			local reel = reels[active]
-			reel.ImageRectSize = Vec2(wide - 1, tall - 1)
-			reel.ImageRectOffset = Vec2((slot % motion.columns) * motion.width + (motion.width - wide) / 2 + 0.5, floor(slot / motion.columns) * motion.height + (motion.height - tall) / 2 + 0.5)
-			for index, other in reels do other.ZIndex = index == active and 4 or 3 end
-		end
+		profile.AddScreen(clip, Dim2(1, 0, 0, BannerH + 12), CardW, BannerH + 12, 2, function() return win.ActivePopup == card end, function(inst)
+			new("UICorner", { CornerRadius = UDim.new(0, Metrics.PopupRadius) }, inst)
+		end)
 		local stroke = body:FindFirstChildOfClass("UIStroke")
 		if stroke then follow(stroke, "Color", function() return primary and Current.Outline:Lerp(primary, 0.55) or Current.Outline end) end
 
@@ -6970,20 +6952,26 @@ do
 		function profile.Load(load, discord)
 			local info = discord or {}
 			load(info.banner, function(asset)
-				picture.Image, picture.Visible = asset or "", asset ~= nil
+				profile.Picture = asset
+				profile.ShowScreens()
 			end)
-			roll(nil)
+			profile.Picture, profile.Motion = nil, nil
+			profile.ShowScreens()
 			local version = profile.Version
 			local function current() return profile.Version == version and win.Screen.Parent ~= nil end
 			task.spawn(function()
 				local found = discordMotion(info.banner, current)
-				if found and current() then roll(found) end
+				if found and current() then
+					profile.Motion, profile.MotionAt = found, os.clock()
+					profile.ShowScreens()
+				end
 			end)
 			load(info.decoration, function(asset)
 				for _, view in profile.Views do view.Decoration.Image, view.Decoration.Visible = asset or "", asset ~= nil end
 			end)
 			load(info.nameplate, function(asset)
 				profile.Plate.Image, profile.Plate.Visible = asset or "", asset ~= nil
+				profile.ShowScreens()
 			end)
 			local guild = type(info.tag) == "table" and type(info.tag.text) == "string" and info.tag or nil
 			tag.Visible, tagIcon.Visible = guild ~= nil, false
@@ -7090,8 +7078,55 @@ do
 	end
 
 	function Window:_buildProfile()
-		local profile = { Views = {}, Version = 0 }
+		local profile = { Views = {}, Version = 0, Screens = {} }
 		self.Profile = profile
+		function profile.AddScreen(parent, size, width, height, order, shown, decorate)
+			local screen = { Reels = {}, W = width, H = height, Order = order, Active = shown }
+			screen.Picture = new("ImageLabel", { Size = size, ScaleType = Enum.ScaleType.Crop, Visible = false, ZIndex = order }, parent)
+			decorate(screen.Picture)
+			for index = 1, 3 do
+				screen.Reels[index] = new("ImageLabel", { Size = size, ScaleType = Enum.ScaleType.Stretch, Visible = false, ZIndex = order + 1 }, parent)
+				decorate(screen.Reels[index])
+			end
+			table.insert(profile.Screens, screen)
+			return screen
+		end
+		function profile.ShowScreens()
+			local motion = profile.Motion
+			for _, screen in profile.Screens do
+				local allowed = not screen.Strip or not (profile.Plate and profile.Plate.Visible)
+				screen.Shown = nil
+				screen.Picture.Image = profile.Picture or ""
+				screen.Picture.Visible = allowed and profile.Picture ~= nil and (not screen.Strip or motion == nil)
+				for index, reel in screen.Reels do
+					local asset = motion and motion.assets[index]
+					reel.Image = asset or ""
+					reel.Visible = allowed and asset ~= nil and not screen.Strip
+				end
+			end
+		end
+		function profile.Roll()
+			local motion = profile.Motion
+			if not motion then return end
+			local frame = floor((os.clock() - profile.MotionAt) / motion.duration * motion.count) % motion.count
+			for _, screen in profile.Screens do
+				if screen.Shown == frame or not screen.Active() then continue end
+				screen.Shown = frame
+				local slot, active = frame % motion.perSheet, floor(frame / motion.perSheet) + 1
+				local wide = math.min(motion.width, motion.height * screen.W / screen.H)
+				local tall = math.min(motion.height, motion.width * screen.H / screen.W)
+				local reel = screen.Reels[active]
+				reel.ImageRectSize = Vec2(wide - 1, tall - 1)
+				reel.ImageRectOffset = Vec2((slot % motion.columns) * motion.width + (motion.width - wide) / 2 + 0.5, floor(slot / motion.columns) * motion.height + (motion.height - tall) / 2 + 0.5)
+				for index, other in screen.Reels do
+					if screen.Strip then
+						other.Visible = index == active and not profile.Plate.Visible
+					else
+						other.ZIndex = screen.Order + (index == active and 2 or 1)
+					end
+				end
+			end
+		end
 		local strip = new("Frame", { Name = "Profile", Position = Dim2(0, 0, 1, -StripH), Size = Dim2(1, 0, 0, StripH) }, self.Sidebar)
 		self.ProfileStrip = strip
 		new("Frame", { Bg = "Outline", Size = Dim2(1, 0, 0, 1) }, strip)
@@ -7102,6 +7137,10 @@ do
 		local plateClip = new("Frame", { Size = Dim2(1, 0, 1, 0), ClipsDescendants = true, ZIndex = 0 }, strip)
 		profile.Plate = new("ImageLabel", { AnchorPoint = Vec2(1, 0), Position = Dim2(1, 0, 0, 1), Size = Offset(floor((StripH - 1) * 672 / 126), StripH - 1), Visible = false }, plateClip)
 		new("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.46, 1), NumberSequenceKeypoint.new(1, 0.25) }) }, profile.Plate)
+		profile.AddScreen(plateClip, Dim2(1, 0, 1, 0), Metrics.SidebarW, StripH, 1, function() return self.Holder.Visible and strip.Visible and not self.Flat end, function(inst)
+			inst.ImageColor3 = RGB(205, 205, 210)
+			new("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.9), NumberSequenceKeypoint.new(0.55, 0.82), NumberSequenceKeypoint.new(0.8, 0.4), NumberSequenceKeypoint.new(1, 0.1) }) }, inst)
+		end).Strip = true
 		local image, decoration = avatar(button, 5, 5, 28)
 		local name = label(button, { Raw = "name", TextSize = 13, X = 40, Y = 4, RowH = 16, Right = 3, Truncate = Enum.TextTruncate.AtEnd })
 		local handle = label(button, { Raw = "name", Fg = "InactiveText", TextSize = 11, X = 40, Y = 19, RowH = 14, Right = 3, Truncate = Enum.TextTruncate.AtEnd })
@@ -7128,7 +7167,7 @@ do
 		local clock = 0
 		local function step(dt)
 			clock += dt
-			if self.ActivePopup == profile.Card then profile.Card.Roll() end
+			profile.Roll()
 			if clock < 1 then return end
 			clock = 0
 			if self.ActivePopup == profile.Card then
@@ -7355,6 +7394,12 @@ do
 
 		local profile = new("TextButton", { AnchorPoint = Vec2(1, 0), Position = Dim2(1, -20, 0, 6), Size = Offset(150, 38), ZIndex = 2 }, bar)
 		self.TopProfile, self.TopProfileW = profile, 60
+		local backing = new("Frame", { AnchorPoint = Vec2(1, 0), Position = Dim2(1, 20, 0, -6), Size = Offset(200, TopH - 1), ClipsDescendants = true, ZIndex = 0 }, profile)
+		self.Profile.AddScreen(backing, Dim2(1, 0, 1, 0), 200, TopH - 1, 1, function() return self.Holder.Visible and self.Flat end, function(inst)
+			inst.ImageColor3 = RGB(205, 205, 210)
+			new("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.35, 0.86), NumberSequenceKeypoint.new(0.72, 0.8), NumberSequenceKeypoint.new(1, 0.35) }) }, inst)
+		end).Strip = true
+		self.Profile.ShowScreens()
 		local picHolder = new("Frame", { Bg = "Element", AnchorPoint = Vec2(1, 0), Position = Dim2(1, 0, 0, 4), Size = Offset(30, 30), Radius = FULL }, profile)
 		local pic = new("ImageLabel", { Size = Dim2(1, 0, 1, 0), Radius = FULL }, picHolder)
 		self.TopAvatar = picHolder
@@ -7705,7 +7750,7 @@ do
 				body.Image, hands.Image = asset, asset
 				body.ImageRectSize = builtin and Vec2(320, 270) or Vec2(0, 0)
 				body.ImageRectOffset = Vec2(0, 0)
-				waifu.Lift = name == "Snowman" and 12 or 0
+				waifu.Lift = name == "Snowman" and 2 or 0
 				hands.Position = Offset(0, -23 - waifu.Lift)
 				waifu.Rise, waifu.Until = 0, nil
 				waifu.Next = waifu.Clock + 1.2
@@ -7713,7 +7758,7 @@ do
 				scale.Scale = 0
 			end
 			if builtin then
-				fetch("waifu_" .. string.gsub(string.lower(name), " ", "_"), show)
+				fetch(name == "Snowman" and "waifu_snowman2" or "waifu_" .. string.gsub(string.lower(name), " ", "_"), show)
 			else
 				local asset = customAsset(CustomFolder .. "/" .. name .. ".png")
 				if asset then show(asset) end
@@ -7780,6 +7825,7 @@ function Blossom.new(options)
 	if previous then pcall(previous.Destroy, previous) end
 	local savedTheme = Window:GetLook("Theme")
 	local startTheme = Themes[savedTheme] and savedTheme or options.Theme and Themes[options.Theme] and options.Theme or DefaultTheme
+	if startTheme == "Christmas" then startTheme = "Legacy Christmas" end
 	for key, value in Themes[startTheme] do Current[key] = value end
 	local savedCasing = Window:GetLook("Casing")
 	if table.find(Casings, savedCasing) then Casing = savedCasing end
