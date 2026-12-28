@@ -919,11 +919,13 @@ local Shadows = {
 -- UIShadow is still rolling out, so clients without it simply draw no shadow.
 local ShadowsAvailable = pcall(function() Instance.new("UIShadow"):Destroy() end)
 
-local function addSoftTint(parent, height)
-	local clip = new("Frame", { Size = Dim2(1, 0, 0, height), ClipsDescendants = true }, parent)
-	local tint = new("Frame", { Bg = "Accent", Size = Dim2(1, 0, 0, height + 12), Radius = Metrics.FloatRadius }, clip)
-	new("UIGradient", { Transparency = NumberSequence.new(0.86, 1) }, tint)
-	return clip, tint
+local function addSoftTint(inst)
+	inst.BackgroundColor3 = Color3.new(1, 1, 1)
+	inst.BackgroundTransparency = 0
+	local gradient = Instance.new("UIGradient")
+	gradient.Rotation = 90
+	bind(gradient, "Color", function() return ColorSequence.new(Current.Background:Lerp(Current.Accent, 0.2), Current.Background) end)
+	gradient.Parent = inst
 end
 
 local function addShadow(inst, style)
@@ -5031,9 +5033,8 @@ end
 function Window:_buildWatermark(options)
 	local player = Players.LocalPlayer
 	local height = 30
-	local frame = new("Frame", { Bg = "Background", Size = Offset(298, height), Radius = Metrics.FloatRadius, Border = "Outline", Active = true }, self.Screen)
-	local _, tint = addSoftTint(frame, height)
-	tint.Size = Dim2(1, 0, 1, 0)
+	local frame = new("Frame", { Size = Offset(298, height), Radius = Metrics.FloatRadius, Border = "Outline", Active = true }, self.Screen)
+	addSoftTint(frame)
 	self:_trackLogo(makeIcon(frame, self.Logo or "logo", 18, self.LogoColor, "Background", { Position = Offset(10, 6) }))
 	local function text(value, weight, raw, color)
 		return label(frame, { Raw = raw or true, Text = value, TextSize = 12, Weight = weight, Y = -1, RowH = height, W = 10, Fg = color })
@@ -5131,8 +5132,8 @@ end
 function Window:_buildHotkeys()
 	local headH, rowH, widest = 30, 24, 260
 	local holder = new("Frame", { Size = Offset(200, 300) }, self.Screen)
-	local panel = new("Frame", { Bg = "Background", Position = Offset(1, 1), Size = Offset(150, headH), Radius = Metrics.FloatRadius, Border = "Outline" }, holder)
-	addSoftTint(panel, headH)
+	local panel = new("Frame", { Position = Offset(1, 1), Size = Offset(150, headH), Radius = Metrics.FloatRadius, Border = "Outline" }, holder)
+	addSoftTint(panel)
 	local head = new("Frame", { Size = Dim2(1, 0, 0, headH), Active = true }, panel)
 	makeIcon(head, "keyboard", 16, "Accent", "Background", { Position = Offset(10, 7) })
 	local title = label(head, { Text = "Keybinds", TextSize = 12, Weight = Enum.FontWeight.Bold, X = 34, Y = -1, RowH = headH })
