@@ -52,6 +52,21 @@ local Themes = {
 		Text = RGB(240, 240, 240), InactiveText = RGB(150, 150, 150), Accent = RGB(247, 145, 209), Element = RGB(37, 37, 37),
 		Gradient = RGB(255, 255, 255), Shadow = RGB(0, 0, 0), HoveredElement = RGB(50, 50, 50),
 	},
+	["Valentine's Day"] = {
+		Background = RGB(22, 22, 22), Tab = RGB(17, 17, 17), Outline = RGB(34, 33, 34), Inline = RGB(22, 22, 22),
+		Text = RGB(233, 233, 233), InactiveText = RGB(104, 102, 110), Accent = RGB(238, 8, 92), Element = RGB(17, 17, 17),
+		Gradient = RGB(255, 255, 255), Shadow = RGB(0, 0, 0), HoveredElement = RGB(34, 30, 32),
+	},
+	Halloween = {
+		Background = RGB(18, 15, 12), Tab = RGB(20, 16, 13), Outline = RGB(46, 36, 27), Inline = RGB(26, 21, 18),
+		Text = RGB(205, 208, 195), InactiveText = RGB(104, 90, 82), Accent = RGB(255, 116, 23), Element = RGB(17, 14, 11),
+		Gradient = RGB(255, 255, 255), Shadow = RGB(0, 0, 0), HoveredElement = RGB(38, 30, 24),
+	},
+	Xmas = {
+		Background = RGB(140, 148, 153), Tab = RGB(84, 92, 98), Outline = RGB(182, 188, 191), Inline = RGB(152, 159, 163),
+		Text = RGB(22, 23, 25), InactiveText = RGB(66, 69, 73), Accent = RGB(222, 58, 64), Element = RGB(170, 175, 178),
+		Gradient = RGB(255, 255, 255), Shadow = RGB(0, 0, 0), HoveredElement = RGB(190, 195, 198),
+	},
 	Blossom = {
 		Background = RGB(42, 44, 52), Tab = RGB(48, 50, 58), Outline = RGB(65, 68, 80), Inline = RGB(56, 58, 68),
 		Text = RGB(232, 234, 245), InactiveText = RGB(126, 130, 148), Accent = RGB(113, 159, 226), Element = RGB(54, 57, 68),
@@ -113,7 +128,7 @@ local Themes = {
 		Gradient = RGB(190, 190, 190), Shadow = RGB(0, 0, 0), HoveredElement = RGB(67, 70, 72),
 	},
 }
-local ThemeOrder = { "Nobulem", "Blossom", "Afterglow", "Frostbite", "Volt", "Obsidian", "Sakura Drift", "Neon Mirage", "Copper Dust", "Abyss", "Porcelain", "Graphite", "Christmas" }
+local ThemeOrder = { "Nobulem", "Valentine's Day", "Halloween", "Xmas", "Blossom", "Afterglow", "Frostbite", "Volt", "Obsidian", "Sakura Drift", "Neon Mirage", "Copper Dust", "Abyss", "Porcelain", "Graphite", "Christmas" }
 local ThemeKeys = {
 	{ "Background", "Background" }, { "Tab", "Tab" }, { "Outline", "Outline" }, { "Inline", "Inline" },
 	{ "Text", "Text" }, { "Inactive Text", "InactiveText" }, { "Accent", "Accent" }, { "Element", "Element" },
@@ -769,7 +784,7 @@ local function applyTextSettings()
 	for inst, entry in Cased do
 		local pending = {}
 		for prop, raw in entry do
-			if prop == "Text" or prop == "PlaceholderText" then table.insert(pending, { prop, raw }) end
+			if (prop == "Text" or prop == "PlaceholderText") and (entry[prop .. "Shown"] == nil or inst[prop] == entry[prop .. "Shown"]) then table.insert(pending, { prop, raw }) end
 		end
 		for _, change in pending do setText(inst, change[2], change[1]) end
 		inst.FontFace = fontOf(entry.Weight)
@@ -1358,6 +1373,10 @@ local function fitChip(chip, text, minimum, onFit)
 end
 
 -- Click a slider amount to type a value; Enter or clicking away commits, anything non-numeric reverts.
+local function flatWidth(win)
+	return floor((win.ColumnW - Metrics.Pad * 2 - 2) * 0.46)
+end
+
 local function makeEditable(chip, text, read, write, apply, fit)
 	local height = chip.Size.Y.Offset
 	local hit = new("TextButton", { Size = Dim2(1, 0, 1, 0), ZIndex = 2 }, chip)
@@ -1373,7 +1392,7 @@ local function makeEditable(chip, text, read, write, apply, fit)
 	box:GetPropertyChangedSignal("Text"):Connect(function()
 		if editing then apply(math.ceil(box.TextBounds.X)) end
 	end)
-	hit.MouseButton1Click:Connect(function()
+	local function begin()
 		editing = true
 		refresh(stroke)
 		box.Text = read()
@@ -1381,7 +1400,8 @@ local function makeEditable(chip, text, read, write, apply, fit)
 		box:CaptureFocus()
 		box.CursorPosition = #box.Text + 1
 		box.SelectionStart = 1
-	end)
+	end
+	hit.MouseButton1Click:Connect(begin)
 	box.FocusLost:Connect(function()
 		if not editing then return end
 		editing = false
@@ -1391,6 +1411,44 @@ local function makeEditable(chip, text, read, write, apply, fit)
 		if number then write(number) end
 		fit()
 	end)
+	return { Hit = hit, Stroke = stroke, Begin = begin }
+end
+
+local function holdToType(win, hit, begin)
+	hit.InputBegan:Connect(function(input)
+		if input.UserInputType ~= Enum.UserInputType.Touch or not win.Flat then return end
+		local began, from, done = os.clock(), input.Position, nil
+		done = input.Changed:Connect(function()
+			if input.UserInputState ~= Enum.UserInputState.End and input.UserInputState ~= Enum.UserInputState.Cancel then return end
+			done:Disconnect()
+			if input.UserInputState == Enum.UserInputState.End and os.clock() - began > 0.45 and (input.Position - from).Magnitude < 8 then task.defer(begin) end
+		end)
+	end)
+end
+
+local function restyleChip(win, chip, text, edit, wide)
+	local flat = win.Flat == true
+	chip.BackgroundTransparency = flat and 1 or 0
+	edit.Hit.Visible, edit.Stroke.Enabled = not flat, not flat
+	chip.ZIndex = flat and 5 or 1
+	if not flat then
+		chip.AnchorPoint, chip.Position = Vec2(1, 0), wide
+	end
+	bind(text, "TextColor3", function() return win.Flat and Current.Text or Current.InactiveText end)
+end
+
+local function restyleTrack(win, item, track, fill, hit, knobs)
+	local flat = win.Flat == true
+	local width = flatWidth(win)
+	item.Height = flat and 20 or Metrics.SliderH
+	item.Frame.Size = Dim2(1, 0, 0, item.Height)
+	track.Position = flat and Dim2(1, -width - 1, 0, 4) or Offset(1, Metrics.TrackY + 1)
+	track.Size = flat and Offset(width, 12) or Dim2(1, -2, 0, Metrics.TrackH - 2)
+	for _, part in { track, fill } do part:FindFirstChildOfClass("UICorner").CornerRadius = flat and UDim.new(0, 2) or UDim.new(0.5, 0) end
+	hit.Position = flat and Dim2(1, -width - 3, 0, 0) or Offset(-4, Metrics.Row)
+	hit.Size = flat and Offset(width + 4, 20) or Dim2(1, 8, 0, Metrics.Row + 1)
+	for _, knob in knobs do knob.Visible = not flat end
+	refresh(track)
 end
 
 -------------------------------------------------------------------------------
@@ -1413,7 +1471,7 @@ end
 
 function Column:ClampScroll()
 	-- Uses the window's own height so it's right on the same frame as a resize.
-	self.Target = math.clamp(self.Target, 0, math.max(0, self.ContentH - (self.Tab.Window.Height - Metrics.Pad * 2)))
+	self.Target = math.clamp(self.Target, 0, math.max(0, self.ContentH - (self.Tab.Window.Height - Metrics.Pad * 2 - (self.Tab.Window.Chrome or 0))))
 end
 
 function Column:ScrollTo(y)
@@ -1427,18 +1485,20 @@ end
 -------------------------------------------------------------------------------
 
 function Section:Layout(animated)
+	local flat = self.Window.Flat
 	local y, any = Metrics.Pad, false
 	for _, item in self.Items do
 		if item.Visible then
-			item.Y, any = y, true
-			place(item.Frame, "Position", Offset(0, y), animated)
-			y += item.Height + Metrics.Gap
+			local extra = flat and item.Height <= Metrics.Row and 2 or 0
+			item.Y, any = y + extra, true
+			place(item.Frame, "Position", Offset(0, y + extra), animated)
+			y += item.Height + extra * 2 + Metrics.Gap
 		end
 	end
 	if any then y -= Metrics.Gap end
 	self.CardH = y + Metrics.Pad
 	self.TotalH = self.HeaderH + self.CardH
-	place(self.Card, "Size", Dim2(1, -2, 0, self.TotalH - 2), animated)
+	place(self.Card, "Size", Dim2(1, -2, 0, self.TotalH - 2 - self.CardTop), animated)
 	if not self.Dragging then place(self.Root, "Size", Dim2(1, 0, 0, self.TotalH), animated) end
 	if self.Column then self.Column:Layout(animated) end
 end
@@ -1452,14 +1512,53 @@ function Section:_item(height, kind, name, indexed)
 	return item
 end
 
+function Section:_restyle()
+	local win = self.Window
+	local flat = win.Flat
+	self.HeaderH = flat and 16 or self.WideHeader
+	self.CardTop = flat and 7 or 0
+	self.Header.Size = Dim2(1, 0, 0, self.HeaderH)
+	self.Icon.Root.Visible, self.HeaderLine.Visible = not flat, not flat
+	if self.Detail then self.Detail.Visible = not flat end
+	local title = self.Title
+	title.Position = flat and Offset(Metrics.Pad + 3, capOffset(16, 13)) or self.TitlePosition
+	title.Size = Dim2(1, -title.Position.X.Offset - Metrics.Pad, 0, flat and 18 or Metrics.HeaderH)
+	local pill = win.Style and win.Style.Pill
+	self.Notch.Visible = flat
+	self.Notch.BackgroundColor3 = pill or Current.Inline
+	self.Notch.BackgroundTransparency = pill and 0.15 or 0
+	local width = math.ceil(title.TextBounds.X) + 10
+	self.Notch.Position, self.Notch.Size = Offset(Metrics.Pad - 2, pill and 0 or 6), Offset(width, pill and 16 or 3)
+	self.Card.Position = Offset(1, 1 + self.CardTop)
+	self.Card.BackgroundTransparency = flat and win.Style and win.Style.Card or 0
+	self.Body.Position = Offset(Metrics.Pad - 1, self.HeaderH - 1 - self.CardTop)
+	self.Body.Size = Dim2(1, -(Metrics.Pad - 1) * 2, 1, 2 - self.HeaderH + self.CardTop)
+	for _, item in self.Items do
+		item.Flat = flat
+		if item.Restyle then item.Restyle() elseif item.Relayout then item.Relayout() end
+	end
+	self:Layout(false)
+end
+
 local function layoutSlots(item)
-	local x = 0
+	local x = item.CheckRight and Metrics.Check + 8 or 0
 	for _, slot in item.Slots do
+		if slot.Swatch then
+			slot.Width, slot.Height = item.Flat and 24 or Metrics.Swatch, item.Flat and 12 or Metrics.Swatch
+			slot.Frame.Size = Offset(slot.Width - 2, slot.Height - 2)
+			slot.Frame:FindFirstChildOfClass("UICorner").CornerRadius = UDim.new(0, item.Flat and 2 or 3)
+		end
 		x += slot.Gap
 		slot.Frame.Position = Dim2(1, -x - 1, 0, floor((Metrics.Row - slot.Height) / 2) + 1)
 		x += slot.Width
 	end
 	if item.Label then item.Label.Size = Dim2(1, -(x + Metrics.Gap + (item.Indent or 0)), 0, Metrics.Row) end
+end
+
+local function restyled(section, item, apply)
+	item.Restyle = apply
+	apply()
+	if section.Window.Flat then section:Layout(false) end
 end
 
 local function addSlot(item, frame, width, height, gap)
@@ -1519,6 +1618,9 @@ local function attachColor(section, item, options)
 		BackgroundColor3 = color.Value, Border = "Outline",
 	}, item.Frame)
 	addSlot(item, swatch, Metrics.Swatch, Metrics.Swatch, Metrics.Gap + 2)
+	item.Slots[#item.Slots].Swatch, item.Flat = true, win.Flat
+	item.Relayout = function() layoutSlots(item) end
+	layoutSlots(item)
 	color.Swatch = swatch
 	function color:Set(value, alpha, silent)
 		color.Value = value
@@ -1581,18 +1683,16 @@ function Section:Toggle(options)
 		Text = name, Truncate = Enum.TextTruncate.AtEnd,
 		Fg = function()
 			if options.Risky then
-				local red = Current.Risky or RISKY
-				if toggle.Value then return red end
+				local red = win.Style and win.Style.Risky or Current.Risky or RISKY
+				if toggle.Value or win.Flat then return red end
 				local dim = red:Lerp(Current.InactiveText, 0.35)
 				return hovering and dim:Lerp(red, 0.45) or dim
 			end
-			if toggle.Value then return Current.Text end
+			if toggle.Value or win.Flat then return Current.Text end
 			return hovering and Current.InactiveText:Lerp(Current.Text, 0.45) or Current.InactiveText
 		end,
 	})
 	item.Label = text
-	item.BaseIndent, item.Indent = Metrics.CheckIndent, Metrics.CheckIndent
-	text.Position = Offset(item.Indent, text.Position.Y.Offset)
 	local box = new("Frame", {
 		Bg = function()
 			if toggle.Value then return Current.Accent end
@@ -1602,9 +1702,16 @@ function Section:Toggle(options)
 	}, item.Frame)
 	item.Check = box
 	local edge = new("UIStroke", { ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Thickness = 1 }, box)
-	bind(edge, "Color", function() return toggle.Value and Current.Accent or Current.Outline end)
+	bind(edge, "Color", function() return toggle.Value and Current.Accent or win.Flat and Current.Element or Current.Outline end)
 	local tick = makeIcon(box, pickIcon("check"), 12, function() return onAccent(Current.Accent) end, "Accent", { AnchorPoint = Vec2(0.5, 0.5), Position = Dim2(0.5, 0, 0.5, 0) })
-	layoutSlots(item)
+	restyled(self, item, function()
+		item.CheckRight = win.Flat == true
+		item.Indent = (win.Flat and 0 or Metrics.CheckIndent) + (item.Shift or 0)
+		text.Position = Offset(item.Indent, text.Position.Y.Offset)
+		box.Position = win.Flat and Dim2(1, 1 - Metrics.Check, 0, 2) or Offset(1 + (item.Shift or 0), 2)
+		refresh(edge)
+		layoutSlots(item)
+	end)
 
 	local function render(animated)
 		local size = toggle.Value and 12 or 0
@@ -1732,10 +1839,14 @@ function DependencyBox:_adopt(item)
 		}, item.Frame)
 		if depth > 1 and item.Label then
 			local shift = (depth - 1) * Metrics.Gap
-			item.Indent = (item.BaseIndent or 0) + shift
-			if item.Check then item.Check.Position = Offset(1 + shift, 2) end
-			item.Label.Position = Offset(item.Indent, item.Label.Position.Y.Offset)
-			if #item.Slots > 0 or item.Check then layoutSlots(item) else item.Label.Size -= Offset(item.Indent, 0) end
+			item.Shift = shift
+			if item.Check then
+				item.Restyle()
+			else
+				item.Indent = shift
+				item.Label.Position = Offset(item.Indent, item.Label.Position.Y.Offset)
+				if #item.Slots > 0 then layoutSlots(item) else item.Label.Size -= Offset(item.Indent, 0) end
+			end
 		end
 	end
 end
@@ -1836,7 +1947,7 @@ function Section:Colorpicker(options)
 end
 
 local function trackWidth(win)
-	return win.ColumnW - Metrics.Pad * 2 - 2
+	return win.Flat and flatWidth(win) or win.ColumnW - Metrics.Pad * 2 - 2
 end
 
 local function makeTrack(parent)
@@ -1844,7 +1955,7 @@ local function makeTrack(parent)
 		Bg = "Element", Position = Offset(1, Metrics.TrackY + 1), Size = Dim2(1, -2, 0, Metrics.TrackH - 2),
 		Radius = FULL,
 	}, parent)
-	bind(track, "BackgroundColor3", function() return Current.Element:Lerp(Current.Outline, 0.7) end)
+	bind(track, "BackgroundColor3", function() return Focus and Focus.Flat and Current.Element or Current.Element:Lerp(Current.Outline, 0.7) end)
 	local fill = new("Frame", { Name = "Fill", Bg = "Accent", Radius = FULL, Size = Dim2(0, 0, 1, 0) }, track)
 	addGradient(fill)
 	local hit = new("TextButton", { Position = Offset(-4, Metrics.Row), Size = Dim2(1, 8, 0, Metrics.Row + 1), ZIndex = 4 }, parent)
@@ -1891,7 +2002,7 @@ function Section:Slider(options)
 	local slider = { Value = minimum, Item = item, Callback = options.Callback }
 	local chip, chipText = makeChip(item.Frame, "", true, Metrics.ValueChipH, true)
 	chip.Position = Dim2(1, 3, 0, 0)
-	local apply, fit = fitChip(chip, chipText, 24, function(width) caption.Size = Dim2(1, -(width + Metrics.Gap), 0, Metrics.Row) end)
+	local apply, fit = fitChip(chip, chipText, 24, function(width) caption.Size = Dim2(1, -((self.Window.Flat and flatWidth(self.Window) or width) + Metrics.Gap), 0, Metrics.Row) end)
 	local track, fill, hit = makeTrack(item.Frame)
 	local knob = makeKnob(track)
 	local holdKnob = revealKnobs(hit, knob)
@@ -1918,7 +2029,7 @@ function Section:Slider(options)
 		if changed and not silent then fire(slider.Callback, value) end
 	end
 
-	makeEditable(chip, chipText, function() return formatNumber(slider.Value, decimals) end, function(number) slider:Set(number) end, apply, fit)
+	local edit = makeEditable(chip, chipText, function() return formatNumber(slider.Value, decimals) end, function(number) slider:Set(number) end, apply, fit)
 
 	local function fromMouse(point)
 		slider:Set(minimum + (maximum - minimum) * alphaAt(track, point))
@@ -1930,7 +2041,19 @@ function Section:Slider(options)
 		beginDrag(fromMouse, function() holdKnob(false) end)
 	end)
 
-	table.insert(self.Window.ResizeJobs, function() render(false) end)
+	local captionY = caption.Position.Y.Offset
+	hit.MouseButton2Click:Connect(function() if self.Window.Flat then edit.Begin() end end)
+	holdToType(self.Window, hit, edit.Begin)
+	restyled(self, item, function()
+		local win = self.Window
+		restyleTrack(win, item, track, fill, hit, { knob })
+		restyleChip(win, chip, chipText, edit, Dim2(1, 3, 0, 0))
+		caption.Position = Offset(0, captionY + (win.Flat and 2 or 0))
+		if win.Flat then chip.AnchorPoint, chip.Position = Vec2(0.5, 0), Dim2(1, -floor(flatWidth(win) / 2) - 1, 0, 2) end
+		fit()
+		render(false)
+	end)
+	table.insert(self.Window.ResizeJobs, function() item.Restyle() end)
 	slider:Set(options.Default or minimum, true, false)
 	register(self, slider, options, item)
 	return slider
@@ -1948,6 +2071,13 @@ function Section:RangeSlider(options)
 	highChip.Position = Dim2(1, 3, 0, 0)
 	local highWidth, lowWidth = 24, 24
 	local function layoutChips()
+		if self.Window.Flat then
+			local middle = -floor(flatWidth(self.Window) / 2) - 1
+			lowChip.AnchorPoint, highChip.AnchorPoint = Vec2(1, 0), Vec2(0, 0)
+			lowChip.Position, highChip.Position = Dim2(1, middle, 0, 2), Dim2(1, middle, 0, 2)
+			caption.Size = Dim2(1, -(flatWidth(self.Window) + Metrics.Gap), 0, Metrics.Row)
+			return
+		end
 		lowChip.Position = Dim2(1, 3 - (highWidth + Metrics.ChipGap), 0, 0)
 		caption.Size = Dim2(1, -(highWidth + lowWidth + Metrics.ChipGap + Metrics.Gap), 0, Metrics.Row)
 	end
@@ -1984,10 +2114,10 @@ function Section:RangeSlider(options)
 		return math.clamp(floor(value / step + 0.5) * step, minimum, maximum)
 	end
 
-	makeEditable(lowChip, lowText, function() return formatNumber(range.Value[1], decimals) end, function(number)
+	local lowEdit = makeEditable(lowChip, lowText, function() return formatNumber(range.Value[1], decimals) end, function(number)
 		range:Set({ math.min(snapped(number), range.Value[2]), range.Value[2] })
 	end, applyLow, fitLow)
-	makeEditable(highChip, highText, function() return formatNumber(range.Value[2], decimals) end, function(number)
+	local highEdit = makeEditable(highChip, highText, function() return formatNumber(range.Value[2], decimals) end, function(number)
 		range:Set({ range.Value[1], math.max(snapped(number), range.Value[1]) })
 	end, applyHigh, fitHigh)
 
@@ -2014,7 +2144,24 @@ function Section:RangeSlider(options)
 		beginDrag(fromMouse, function() holdKnob(false) end)
 	end)
 
-	table.insert(self.Window.ResizeJobs, function() render(false) end)
+	local captionY = caption.Position.Y.Offset
+	local function editNearest()
+		if not self.Window.Flat then return end
+		local value = valueAt(mousePos())
+		if math.abs(value - range.Value[1]) <= math.abs(value - range.Value[2]) then lowEdit.Begin() else highEdit.Begin() end
+	end
+	hit.MouseButton2Click:Connect(editNearest)
+	holdToType(self.Window, hit, editNearest)
+	restyled(self, item, function()
+		local win = self.Window
+		restyleTrack(win, item, track, fill, hit, { lowKnob, highKnob })
+		restyleChip(win, highChip, highText, highEdit, Dim2(1, 3, 0, 0))
+		restyleChip(win, lowChip, lowText, lowEdit, Dim2(1, 3, 0, 0))
+		caption.Position = Offset(0, captionY + (win.Flat and 2 or 0))
+		layoutChips()
+		render(false)
+	end)
+	table.insert(self.Window.ResizeJobs, function() item.Restyle() end)
 	range:Set(range.Value, true, false)
 	register(self, range, options, item)
 	return range
@@ -2036,9 +2183,9 @@ local function buildDropdown(win, parent, options)
 	interactive(input, "Element")
 	addGradient(input)
 	local stroke = new("UIStroke", { ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Thickness = 1 }, input)
-	bind(stroke, "Color", function() return dropdown.Open and Current.Accent or Current.Outline end)
-	local value = label(input, { Raw = options.Raw, Split = options.Multi and ", " or nil, Fg = "Text", TextSize = 13, X = 8, RowH = Metrics.InputH - 2, Right = 28, Truncate = Enum.TextTruncate.AtEnd })
-	local arrowColor = function() return dropdown.Open and Current.Accent or Current.InactiveText end
+	bind(stroke, "Color", function() return win.Flat and Current.Element or dropdown.Open and Current.Accent or Current.Outline end)
+	local value = label(input, { Raw = options.Raw, Split = options.Multi and ", " or nil, Fg = function() return win.Flat and Current.InactiveText or Current.Text end, TextSize = 13, X = 8, RowH = Metrics.InputH - 2, Right = 28, Truncate = Enum.TextTruncate.AtEnd })
+	local arrowColor = function() return (dropdown.Open or win.Flat) and Current.Accent or Current.InactiveText end
 	local arrow = makeIcon(input, lucideData("chevron-down") and "lucide:chevron-down" or "layout", 14, arrowColor, "Element", { AnchorPoint = Vec2(1, 0), Position = Dim2(1, -5, 0, 5) })
 
 	local panel = new("TextButton", { Bg = "Background", BackgroundTransparency = 1, Radius = Metrics.Radius, Visible = false, Size = Offset(10, 0) }, win.Dropdowns)
@@ -2155,7 +2302,7 @@ local function buildDropdown(win, parent, options)
 			row.Bar = new("Frame", { Bg = "Accent", BackgroundTransparency = 1, Position = Offset(7, 6), Size = Offset(2, 12) }, row.Button)
 			row.Text = label(row.Button, {
 				Raw = options.Raw, Text = tostring(option), X = 8, TextSize = 13, RowH = Metrics.ListRowH, Right = 18, Truncate = Enum.TextTruncate.AtEnd, TextTransparency = 1,
-				Fg = function() return isSelected(option) and Current.Text or Current.InactiveText end,
+				Fg = function() return isSelected(option) and (win.Flat and Current.Accent or Current.Text) or Current.InactiveText end,
 			})
 			row.TextY = row.Text.Position.Y.Offset
 			local function step() applyRow(row) end
@@ -2223,7 +2370,7 @@ local function buildDropdown(win, parent, options)
 		refresh(stroke)
 		arrow.Update()
 		animate(arrow.Root, "Rotation", open and 180 or 0, "Smooth")
-		local width = input.AbsoluteSize.X
+		local width = math.max(input.AbsoluteSize.X, win.Flat and 160 or 0)
 		if open then
 			if win.OpenDropdown and win.OpenDropdown ~= dropdown then win.OpenDropdown:Toggle(false) end
 			win.OpenDropdown = dropdown
@@ -2278,11 +2425,11 @@ local function buildDropdown(win, parent, options)
 		rebuild()
 		if dropdown.Open then
 			measure()
-			panel.Size = Offset(input.AbsoluteSize.X, panelH)
+			panel.Size = Offset(math.max(input.AbsoluteSize.X, win.Flat and 160 or 0), panelH)
 		end
 	end
 
-	dropdown.Input, dropdown.Panel = input, panel
+	dropdown.Input, dropdown.Panel, dropdown.Caption, dropdown.Arrow = input, panel, value, arrow
 	input.MouseButton1Click:Connect(function()
 		-- The press that closes an open list must not reopen it on release.
 		if win.DropdownClosedBy == input and os.clock() - win.DropdownClosedAt < 0.25 then return end
@@ -2294,10 +2441,24 @@ end
 
 function Section:Dropdown(options)
 	local item = self:_item(Metrics.DropdownH, "Dropdown", options.Name)
-	label(item.Frame, { Text = options.Name, Truncate = Enum.TextTruncate.AtEnd })
+	local caption = label(item.Frame, { Text = options.Name, Truncate = Enum.TextTruncate.AtEnd })
 	options.Y = Metrics.DropdownH - Metrics.InputH
 	local dropdown = buildDropdown(self.Window, item.Frame, options)
 	dropdown.Item = item
+	local captionY = caption.Position.Y.Offset
+	restyled(self, item, function()
+		local flat = self.Window.Flat == true
+		item.Height = flat and 20 or Metrics.DropdownH
+		item.Frame.Size = Dim2(1, 0, 0, item.Height)
+		caption.Position = Offset(0, captionY + (flat and 2 or 0))
+		caption.Size = flat and UDim2.new(0.54, -4, 0, Metrics.Row) or Dim2(1, 0, 0, Metrics.Row)
+		dropdown.Input.Position = flat and UDim2.new(0.54, 1, 0, 0) or Offset(1, options.Y + 1)
+		dropdown.Input.Size = flat and UDim2.new(0.46, -2, 0, 20) or Dim2(1, -2, 0, Metrics.InputH - 2)
+		dropdown.Caption.Position = Offset(flat and 6 or 8, capOffset(flat and 20 or Metrics.InputH - 2, 13))
+		dropdown.Caption.Size = Dim2(1, flat and -24 or -36, 0, flat and 20 or Metrics.InputH - 2)
+		dropdown.Arrow.Root.Position = Dim2(1, flat and -4 or -5, 0, flat and 3 or 5)
+		dropdown.Arrow.Update()
+	end)
 	register(self, dropdown, options, item)
 	return dropdown
 end
@@ -2308,8 +2469,8 @@ function Section:Button(options)
 	local button = new("TextButton", { Position = Offset(1, 1), Size = Dim2(1, -2, 0, Metrics.ButtonH - 2), Radius = Metrics.Radius, Border = "Outline", BackgroundTransparency = 0 }, item.Frame)
 	interactive(button, "Element", "HoveredElement", "Inline")
 	addGradient(button)
-	local _, setWidth = centeredLabel(button, trackWidth(win), { Text = options.Name, TextSize = 13, RowH = Metrics.ButtonH - 2 })
-	table.insert(win.ResizeJobs, function() setWidth(trackWidth(win)) end)
+	local _, setWidth = centeredLabel(button, win.ColumnW - Metrics.Pad * 2 - 2, { Text = options.Name, TextSize = 13, RowH = Metrics.ButtonH - 2 })
+	table.insert(win.ResizeJobs, function() setWidth(win.ColumnW - Metrics.Pad * 2 - 2) end)
 	local object = { Item = item, Instance = button, Callback = options.Callback }
 	button.MouseButton1Click:Connect(function() fire(object.Callback) end)
 	return object
@@ -2512,13 +2673,15 @@ function Tab:Section(options)
 	local root = new("Frame", { Name = options.Name, Size = Dim2(1, 0, 0, headerH) }, column.Scroll)
 	local header = new("TextButton", { Size = Dim2(1, 0, 0, headerH), ZIndex = 2 }, root)
 	local hovering = false
+	local notch = new("Frame", { Radius = 4, Visible = false }, header)
 	local iconColor = function() return hovering and Current.Accent or Current.InactiveText end
 	local icon = makeIcon(header, pickIcon(options.Icon) or "cube", 14, iconColor, "Inline", { Position = Offset(Metrics.Pad + 1, (Metrics.HeaderH - 14) / 2 + 1) })
 	local title = label(header, { Text = options.Name, TextSize = 13, X = Metrics.Pad + 23, RowH = Metrics.HeaderH, Right = Metrics.Pad, Weight = Enum.FontWeight.Bold, Truncate = Enum.TextTruncate.AtEnd })
+	local detail
 	if options.Description then
-		label(header, { Fg = "InactiveText", Text = options.Description, TextSize = 11, X = Metrics.Pad + 23, RowH = 14, Y = 24, Right = Metrics.Pad, Truncate = Enum.TextTruncate.AtEnd })
+		detail = label(header, { Fg = "InactiveText", Text = options.Description, TextSize = 11, X = Metrics.Pad + 23, RowH = 14, Y = 24, Right = Metrics.Pad, Truncate = Enum.TextTruncate.AtEnd })
 	end
-	new("Frame", { Bg = "Outline", Position = Offset(1, headerH - 1), Size = Dim2(1, -2, 0, 1) }, header)
+	local headerLine = new("Frame", { Bg = "Outline", Position = Offset(1, headerH - 1), Size = Dim2(1, -2, 0, 1) }, header)
 	local section
 	local card = new("Frame", {
 		Bg = "Inline", Active = true, Position = Offset(1, 1), Size = Dim2(1, -2, 0, 0),
@@ -2529,13 +2692,15 @@ function Tab:Section(options)
 	local body = new("Frame", { Position = Offset(Metrics.Pad - 1, headerH - 1), Size = Dim2(1, -(Metrics.Pad - 1) * 2, 1, 2 - headerH) }, card)
 	section = setmetatable({
 		Window = win, Tab = self, Column = column, Name = options.Name, IconName = pickIcon(options.Icon) or "cube", Root = root, Card = card, Body = body,
-		Items = {}, HeaderH = headerH, TotalH = headerH, CardH = 0, Y = 0, Dragging = false, Dropping = false, Title = title,
+		Items = {}, HeaderH = headerH, TotalH = headerH, CardH = 0, Y = 0, Dragging = false, Dropping = false, Title = title, TitlePosition = title.Position,
+		Header = header, HeaderLine = headerLine, Icon = icon, Detail = detail, Notch = notch, CardTop = 0, WideHeader = headerH,
 	}, Section)
 	table.insert(column.Sections, section)
 	table.insert(win.Sections, section)
 	hoverable(header, function() hovering = true; icon.Update() end, function() hovering = false; icon.Update() end)
 	header.MouseButton1Down:Connect(function() section:_beginDrag() end)
-	section:Layout(false)
+	title:GetPropertyChangedSignal("TextBounds"):Connect(function() notch.Size = Offset(math.ceil(title.TextBounds.X) + 10, notch.Size.Y.Offset) end)
+	section:_restyle()
 	return section
 end
 
@@ -2616,6 +2781,7 @@ function Window:Tab(options)
 	hoverable(button, function() hovering = true; paint() end, function() hovering = false; paint() end)
 	button.MouseButton1Click:Connect(function() self:SelectTab(tab) end)
 	table.insert(self.Tabs, tab)
+	if self.TopBar then self:_addTopTab(tab) end
 	self:_fitTabList()
 	if not self.CurrentTab then self:SelectTab(tab, true) end
 	return tab
@@ -2784,6 +2950,7 @@ function Window:ApplyTheme(name, silent)
 	if not theme then return end
 	for key, value in theme do Current[key] = value end
 	self.ThemeName = name
+	self:_applyStyle()
 	-- Off-screen pages take the new colours immediately, so only what's visible animates.
 	local hidden = {}
 	for _, tab in self.Tabs do
@@ -2819,6 +2986,7 @@ function Window:_flushThemeColors(dt)
 end
 
 function Window:SetCasing(name, silent)
+	self.ChosenCasing = name
 	Casing = name
 	applyTextSettings()
 	if not silent then self:Notify(('Set casing to "%s".'):format(name)) end
@@ -2989,13 +3157,21 @@ function Window:_overControl(point)
 	if self.ActivePane and inside(self.ActivePane.Frame, point) then return true end
 	if self.OpenDropdown and inside(self.OpenDropdown.Panel, point) then return true end
 	if self.ActivePopup and inside(self.ActivePopup.Frame, point) then return true end
-	if inside(self.SearchButton, point) then return true end
-	if self.ProfileStrip.Visible and inside(self.ProfileButton, point) then return true end
+	if self.Flat then
+		if self.TopProfile.Visible and inside(self.TopProfile, point) then return true end
+		for _, button in self.FootButtons do
+			if button.Visible and inside(button, point) then return true end
+		end
+	else
+		if inside(self.SearchButton, point) then return true end
+		if self.ProfileStrip.Visible and inside(self.ProfileButton, point) then return true end
+	end
 	for _, handle in self.ResizeHandles do
 		if inside(handle, point) then return true end
 	end
 	for _, tab in self.Tabs do
-		if inside(tab.Button, point) then return true end
+		local button = self.Flat and tab.TopButton or tab.Button
+		if button.Visible and inside(button, point) then return true end
 	end
 	if self.CurrentTab then
 		for _, column in self.CurrentTab.Columns do
@@ -4579,6 +4755,7 @@ function Window:_performanceSettings(tab)
 end
 
 function Window:BuildSettings(tab)
+	self.SettingsTab = tab
 	local selected
 	local saved = readAutoload(self)
 	local autoloadOn, autoloadName = saved ~= nil, saved
@@ -4591,6 +4768,15 @@ function Window:BuildSettings(tab)
 		local names = self:ListConfigs()
 		listbox:SetOptions(names)
 		autoloadList:SetOptions(names)
+	end
+	function self._quickSave()
+		if not selected then
+			self:SelectTab(tab)
+			self:Notify("Pick a config first.")
+			return
+		end
+		self:SaveConfig(selected)
+		self:Notify(('Saved "%s".'):format(selected))
 	end
 	profiles:Button({ Name = "Create", Callback = function()
 		local name = nameBox.Instance.Text
@@ -4772,7 +4958,16 @@ function Window:BuildSettings(tab)
 		self:ApplyTheme(value)
 		self:SetLook("Theme", value)
 	end })
-	theming:Dropdown({ Name = "Casing", Options = Casings, Default = "Lower Case", NoSave = true, Callback = function(value) self:SetCasing(value) end })
+	theming:Dropdown({ Name = "Layout", Options = { "Sidebar", "Top Bar" }, Default = self:GetLook("Layout") == "Top Bar" and "Top Bar" or "Sidebar", NoSave = true, Callback = function(value)
+		self:SetLook("Layout", value)
+		self:ApplyTheme(self.ThemeName, true)
+	end })
+	theming:Dropdown({ Name = "Waifu", Options = self:WaifuNames(), Default = self:GetLook("Waifu"), NoSave = true, Callback = function(value)
+		self:SetLook("Waifu", value)
+		self:_applyWaifu()
+	end })
+	theming:Toggle({ Name = "Speech Bubbles", Default = self:GetLook("Bubbles"), NoSave = true, Callback = function(value) self:SetLook("Bubbles", value) end })
+	theming:Dropdown({ Name = "Casing", Options = Casings, Default = self.ChosenCasing or "Lower Case", NoSave = true, Callback = function(value) self:SetCasing(value) end })
 	theming:Toggle({ Name = "Corner Gradient", Default = self:GetLook("Gradient"), NoSave = true, Callback = function(value) self:SetLook("Gradient", value) end })
 	theming:Toggle({ Name = "Falling Diamonds", Default = self:GetLook("Diamonds"), NoSave = true, Callback = function(value) self:SetLook("Diamonds", value) end })
 	theming:Toggle({ Name = "Window Glow", Default = self:GetLook("Glow"), NoSave = true, Callback = function(value) self:SetLook("Glow", value) end })
@@ -4853,7 +5048,7 @@ function Window:_buildWatermark(options)
 		for index = 1, math.max(#parts, #blocks) do
 			local entry = block(index)
 			local part = parts[index]
-			entry[1].Text = part or ""
+			setText(entry[1], part or "")
 			entry[1].Visible, entry[2].Visible = part ~= nil, part ~= nil
 		end
 		layout()
@@ -6161,7 +6356,7 @@ do
 		end)
 	end
 
-	local Look = { Glow = true, GlowStrength = 60, Profile = true, Stats = true, Gradient = true, Diamonds = true, Theme = "" }
+	local Look = { Glow = true, GlowStrength = 60, Profile = true, Stats = true, Gradient = true, Diamonds = true, Theme = "", Layout = "Sidebar", Waifu = "Auto", Bubbles = true }
 	for key, value in readTable(LookFile) or {} do
 		if type(Look[key]) == type(value) then Look[key] = value end
 	end
@@ -6186,8 +6381,8 @@ do
 
 	function Window:_applyBackdrop()
 		if not self.DiamondLayer then return end
-		self.CornerGlow.Visible = Look.Gradient
-		self.DiamondLayer.Visible = Look.Diamonds and not (self.SnowLayer ~= nil and self.SnowLayer.Visible)
+		self.CornerGlow.Visible = Look.Gradient and not self.Style
+		self.DiamondLayer.Visible = Look.Diamonds and not self.Style and not (self.SnowLayer ~= nil and self.SnowLayer.Visible)
 	end
 
 	function Window:_buildGlow()
@@ -6206,7 +6401,7 @@ do
 
 	function Window:_applyGlow(animated)
 		for _, glow in self.Glows or {} do
-			local alpha = Look.Glow and glow.Alpha * Look.GlowStrength / 60 or 0
+			local alpha = Look.Glow and not self.Style and glow.Alpha * Look.GlowStrength / 60 or 0
 			place(glow.Shadow, "Transparency", 1 - math.min(alpha, 1), animated, "Soft")
 		end
 	end
@@ -6224,6 +6419,8 @@ do
 		if left >= 3600 then return string.format("%dh %dm", left // 3600, left % 3600 // 60) end
 		return string.format("%dm %ds", left // 60, left % 60)
 	end
+
+	function Window:_keyText() return keyText() end
 
 	local function sessionText()
 		local seconds = floor(os.clock() - Started)
@@ -6415,6 +6612,10 @@ do
 			frames, clock = 0, 0
 			table.remove(values, 1)
 			table.insert(values, rate)
+			if self.Flat then
+				local got, lag = pcall(function() return item:GetValue() end)
+				self.StatsText = rate .. " fps" .. (got and "   " .. round(lag) .. " ms" or "")
+			end
 			if not card.Visible or not self.Holder.Visible then return end
 			local top = 30
 			for _, value in values do top = math.max(top, value) end
@@ -6430,6 +6631,7 @@ do
 
 	function Window:_layoutSidebar()
 		if not self.StatsCard then return end
+		if self.TopBar then self:_layoutTop() end
 		local bottom = Look.Profile and StripH + 8 or Metrics.Pad
 		self.ProfileStrip.Visible = Look.Profile
 		bottom += Metrics.SearchH
@@ -6453,6 +6655,569 @@ do
 	end
 end
 
+do
+	local AssetUrl = "https://raw.githubusercontent.com/Emplic/nobulem-v3/main/assets/ui/"
+	local CustomFolder = "nobulem/waifus"
+	local Loaded, Pending = {}, {}
+	local TopH, FootH = 50, 28
+
+	Window.Styles = {
+		["Valentine's Day"] = { Scene = "Hearts", Waifu = "Anime Girl", Lines = { "I love you!", "Senpai noticed me!", "Be mine!", "You're so cute!", "Miss me?" }, TitleLeft = RGB(66, 66, 255), TitleRight = RGB(238, 40, 70), Pattern = RGB(28, 25, 26) },
+		Halloween = { Scene = "Halloween", Waifu = "Witch", Lines = { "Boo!", "Trick or treat!", "Got candy?", "Spooky aim!" }, Line = RGB(140, 74, 0), Title = "Accent", TitleRight = RGB(70, 30, 4), Pattern = RGB(33, 28, 25), Card = 0.3 },
+		Xmas = { Scene = "Xmas", Waifu = "Snowman", Lines = { "Merry Xmas!", "Let it snow!", "Ho ho ho!", "Stay frosty!" }, Line = RGB(96, 104, 110), Root = 0.1, Surface = 0.35, Card = 0.45, Pill = RGB(200, 205, 207), Risky = RGB(158, 20, 30) },
+	}
+	Window.Waifus = { "Anime Girl", "Cat Girl", "Fox Girl", "Demon Girl", "Witch", "Santa Girl", "Anime Boy", "Cat Boy", "Black Cat", "Ghost", "Snowman" }
+	local Lines = { "Good luck!", "Nice shot!", "Hi there!", "Miss me?", "Too easy!", "You got this!" }
+
+	local function fetch(name, callback)
+		if Loaded[name] then callback(Loaded[name]) return end
+		if not hasFileApi() then return end
+		local path = "nobulem_assets/ui_" .. name .. "_1.png"
+		local ok, exists = pcall(isfile, path)
+		if ok and exists then
+			Loaded[name] = customAsset(path)
+			if Loaded[name] then callback(Loaded[name]) end
+			return
+		end
+		if Pending[name] then table.insert(Pending[name], callback) return end
+		Pending[name] = { callback }
+		task.spawn(function()
+			local got, body = pcall(function() return game:HttpGet(AssetUrl .. name .. ".png") end)
+			local waiting = Pending[name]
+			Pending[name] = nil
+			if not got or type(body) ~= "string" or string.sub(body, 2, 4) ~= "PNG" then return end
+			ensureFolder("nobulem_assets")
+			if not pcall(writefile, path, body) then return end
+			Loaded[name] = customAsset(path)
+			if not Loaded[name] then return end
+			for _, waiter in waiting do task.spawn(waiter, Loaded[name]) end
+		end)
+	end
+
+	local function picture(parent, name, props)
+		local image = new("ImageLabel", props, parent)
+		fetch(name, function(asset)
+			if image.Parent then image.Image = asset end
+		end)
+		return image
+	end
+
+	local function corner(inst, radius)
+		local round = inst:FindFirstChildOfClass("UICorner")
+		if round then round.CornerRadius = UDim.new(0, radius) end
+	end
+
+	function Window:_addTopTab(tab)
+		if tab.TopButton then return end
+		local button = new("TextButton", { Size = Offset(40, 28), Radius = 4 }, self.TopTabs)
+		tab.TopButton = button
+		local hovering = false
+		local active = function() return self.CurrentTab == tab end
+		bind(button, "BackgroundColor3", function() return Current.Background:Lerp(self.Style and self.Style.Root and Color3.new(1, 1, 1) or Current.Accent, 0.12) end)
+		local tone = function() return (active() or hovering) and Current.Text or Current.InactiveText end
+		local icon = makeIcon(button, tab.IconName, 16, function() return active() and Current.Accent or tone() end, "Background", { Position = Offset(6, 6) })
+		local text = label(button, { Text = string.upper(tab.Name), X = 26, TextSize = 12, RowH = 28, W = 200, Fg = tone })
+		local function paint()
+			icon.Update()
+			refresh(text)
+			button.BackgroundTransparency = active() and 0 or 1
+		end
+		tab.TopText, tab.TopPaint, tab.TopIcon = text, paint, icon
+		local before = tab.Paint
+		tab.Paint = function()
+			before()
+			paint()
+			self:_layoutTop()
+		end
+		hoverable(button, function() hovering = true; paint() end, function() hovering = false; paint() end)
+		button.MouseButton1Click:Connect(function() self:SelectTab(tab) end)
+		if touchOnly() then
+			local pad = new("TextButton", { Position = Offset(-2, -8), Size = Dim2(1, 4, 1, 16), ZIndex = 3 }, button)
+			pad.MouseButton1Click:Connect(function() self:SelectTab(tab) end)
+		end
+		text:GetPropertyChangedSignal("TextBounds"):Connect(function() self:_layoutTop() end)
+		tab.Button:GetPropertyChangedSignal("Visible"):Connect(function() self:_layoutTop() end)
+		paint()
+	end
+
+	function Window:_layoutTop()
+		if not self.TopBar then return end
+		local titleW = math.ceil(self.TopTitle.TextBounds.X)
+		local left = 19 + titleW + 16
+		local right = self:GetLook("Profile") and 24 + 30 + 6 + self.TopProfileW + 12 or 12
+		local room = math.max(40, self.Width - left - right)
+		local tall = touchOnly()
+		self.TopTabs.Position, self.TopTabs.Size = Offset(left, tall and 3 or 11), Offset(room, tall and 44 or 28)
+		self.TopProfile.Visible = self:GetLook("Profile")
+		local full, count = 0, 0
+		for _, tab in self.Tabs do
+			if tab.TopButton and tab.Button.Visible then full += 32 + math.ceil(tab.TopText.TextBounds.X) + 4; count += 1 end
+		end
+		local lean = full - 20 * (count - 1)
+		local compact, plain, x = lean > room and not tall, full > room and (tall or lean <= room), 0
+		for _, tab in self.Tabs do
+			local button = tab.TopButton
+			if not button then continue end
+			button.Visible = tab.Button.Visible
+			if button.Visible then
+				local open = not compact or self.CurrentTab == tab
+				local bare = plain and self.CurrentTab ~= tab
+				tab.TopText.Visible = open
+				tab.TopIcon.Root.Visible = not bare
+				tab.TopText.Position = Offset(bare and 6 or 26, tab.TopText.Position.Y.Offset)
+				local width = open and (bare and 12 or 32) + math.ceil(tab.TopText.TextBounds.X) or 28
+				button.Position, button.Size = Offset(x, tall and 8 or 0), Offset(width, 28)
+				if self.CurrentTab == tab then
+					local at = self.TopTabs.CanvasPosition.X
+					self.TopTabs.CanvasPosition = Vec2(math.clamp(at, math.max(0, x + width - room), x), 0)
+				end
+				x += width + 4
+			end
+		end
+		self.TopTabs.CanvasSize = Offset(x, 0)
+	end
+
+	function Window:_buildTop()
+		if self.TopBar then return end
+		local bar = new("Frame", { Name = "TopBar", Size = Dim2(1, 0, 0, TopH), ZIndex = 3 }, self.Root)
+		self.TopBar = bar
+		local titleFont = Font.new(Fonts.Montserrat, Enum.FontWeight.ExtraBold)
+		local function heading(x, y, color)
+			local text = label(bar, { Raw = true, Text = string.upper(self.Title), TextSize = 17, X = 19 + x, Y = y, RowH = TopH, W = 240, Fg = color })
+			text:GetPropertyChangedSignal("FontFace"):Connect(function()
+				if text.FontFace ~= titleFont then text.FontFace = titleFont end
+			end)
+			text.FontFace = titleFont
+			return text
+		end
+		self.TopLeft = heading(-1, -1, function() return self.Style and self.Style.TitleLeft or Current.Background end)
+		self.TopRight = heading(1, 1, function() return self.Style and self.Style.TitleRight or Current.Background end)
+		self.TopTitle = heading(0, 0, function() return self.Style and self.Style.Title == "Accent" and Current.Accent or Current.Text end)
+		self.TopTitle:GetPropertyChangedSignal("TextBounds"):Connect(function() self:_layoutTop() end)
+		new("Frame", { Bg = function() return self.Style and self.Style.Line or Current.Outline end, Position = Dim2(0, 0, 1, -1), Size = Dim2(1, 0, 0, 1) }, bar)
+		self.TopTabs = new("ScrollingFrame", { ScrollBarThickness = 0, CanvasSize = Offset(0, 0), ScrollingDirection = Enum.ScrollingDirection.X, ClipsDescendants = true }, bar)
+		self.WheelBlockers[self.TopTabs] = true
+
+		local profile = new("TextButton", { AnchorPoint = Vec2(1, 0), Position = Dim2(1, -20, 0, 6), Size = Offset(150, 38), ZIndex = 2 }, bar)
+		self.TopProfile, self.TopProfileW = profile, 60
+		local picHolder = new("Frame", { Bg = "Element", AnchorPoint = Vec2(1, 0), Position = Dim2(1, 0, 0, 4), Size = Offset(30, 30), Radius = FULL }, profile)
+		local pic = new("ImageLabel", { Size = Dim2(1, 0, 1, 0), Radius = FULL }, picHolder)
+		self.TopAvatar = picHolder
+		local name = label(profile, { Raw = "name", TextSize = 12, Y = 4, RowH = 15, Right = 36 })
+		local expiry = label(profile, { Raw = true, TextSize = 11, Y = 18, RowH = 15, Right = 36 })
+		name.TextXAlignment, expiry.TextXAlignment = Enum.TextXAlignment.Right, Enum.TextXAlignment.Right
+		expiry.RichText = true
+		bind(expiry, "TextColor3", "InactiveText")
+		local function measure()
+			self.TopProfileW = math.clamp(math.ceil(math.max(name.TextBounds.X, expiry.TextBounds.X)), 40, 130)
+			profile.Size = Offset(self.TopProfileW + 36, 38)
+			self:_layoutTop()
+		end
+		name:GetPropertyChangedSignal("TextBounds"):Connect(measure)
+		expiry:GetPropertyChangedSignal("TextBounds"):Connect(measure)
+		local source = self.Profile.Views[1]
+		local function copy()
+			setText(name, source.Name.Text)
+			pic.Image = source.Image.Image
+		end
+		source.Name:GetPropertyChangedSignal("Text"):Connect(copy)
+		source.Image:GetPropertyChangedSignal("Image"):Connect(copy)
+		copy()
+		function self._topExpiry()
+			local left = self:_keyText()
+			local hex = Current.Accent:ToHex()
+			local text = left == nil and source.Handle.Text or left == "Lifetime" and ('<font color="#%s">lifetime</font>'):format(hex) or ('expires: <font color="#%s">%s</font>'):format(hex, left)
+			if expiry.Text ~= text then expiry.Text = text end
+		end
+		profile.MouseButton1Click:Connect(function()
+			self.Profile.Sync()
+			local p = profile.AbsolutePosition
+			self:_openPopup(self.Profile.Card, profile, Vec2(p.X + profile.AbsoluteSize.X - self.Profile.Card.Frame.Size.X.Offset, p.Y + 44))
+		end)
+
+		local foot = new("Frame", { Name = "Footer", AnchorPoint = Vec2(0, 1), Position = Dim2(0, 0, 1, 0), Size = Dim2(1, 0, 0, FootH), ZIndex = 3 }, self.Root)
+		self.TopFoot, self.FootButtons = foot, {}
+		new("Frame", { Bg = "Outline", Size = Dim2(1, 0, 0, 1) }, foot)
+		local touch = touchOnly()
+		local function tool(x, name, callback)
+			if touch then x = 14 + (x - 10) * 1.5 end
+			local button = new("TextButton", { AnchorPoint = x < 0 and Vec2(1, 0) or nil, Position = Dim2(x < 0 and 1 or 0, x, 0, 2), Size = Offset(26, 24) }, foot)
+			local over = false
+			local icon = makeIcon(button, pickIcon(name), 16, function() return over and Current.Text or Current.InactiveText end, "Background", { Position = Offset(5, 4) })
+			hoverable(button, function() over = true; icon.Update() end, function() over = false; icon.Update() end)
+			button.MouseButton1Click:Connect(callback)
+			if touch then
+				new("TextButton", { Position = Offset(-8, -12), Size = Dim2(1, 16, 1, 16), ZIndex = 3 }, button).MouseButton1Click:Connect(callback)
+			end
+			table.insert(self.FootButtons, button)
+			return button
+		end
+		tool(10, "search", function() if self.Search.Open then self:CloseSearch() else self:OpenSearch() end end)
+		self.FootSave = tool(38, "save", function() if self._quickSave then self._quickSave() end end)
+		self.FootConfigs = tool(66, "folder", function() if self.SettingsTab then self:SelectTab(self.SettingsTab) end end)
+		local stats = label(foot, { Raw = true, Fg = "InactiveText", TextSize = 11, RowH = FootH, Right = 26 })
+		stats.TextXAlignment = Enum.TextXAlignment.Right
+		self.FootStats = stats
+		for _, tab in self.Tabs do self:_addTopTab(tab) end
+		local clock = 1
+		local function step(dt)
+			clock += dt
+			if clock < 0.5 or not self.Flat then return end
+			clock = 0
+			self._topExpiry()
+			stats.Text = self:GetLook("Stats") and self.StatsText or ""
+			self.FootConfigs.Visible, self.FootSave.Visible = self.SettingsTab ~= nil, self._quickSave ~= nil
+		end
+		Jobs[step] = true
+		table.insert(self.Jobs, step)
+		table.insert(self.ResizeJobs, function() self:_layoutTop() end)
+	end
+
+	function Window:_applyStyle()
+		local style = Window.Styles[self.ThemeName]
+		local flat = self:GetLook("Layout") == "Top Bar"
+		self.Style = style
+		local casing = style and "Normal" or self.ChosenCasing or "Lower Case"
+		if casing ~= Casing then
+			Casing = casing
+			applyTextSettings()
+		end
+		if flat ~= self.Flat then
+			self.Flat = flat
+			self.Chrome = flat and TopH + FootH or 0
+			Metrics.ContentX = flat and 0 or Metrics.SidebarW + 1
+			if flat then self:_buildTop() end
+			if self.TopBar then self.TopBar.Visible, self.TopFoot.Visible = flat, flat end
+			self.Sidebar.Visible, self.SideLine.Visible = not flat, not flat
+			local y, x = flat and TopH or 0, Metrics.ContentX
+			for _, frame in { self.Surface, self.Content } do
+				frame.Position, frame.Size = Offset(x, y), Dim2(1, -x, 1, -self.Chrome)
+			end
+			corner(self.Surface, flat and 0 or Metrics.WindowRadius)
+			corner(self.Root, flat and 4 or Metrics.WindowRadius)
+			corner(self.CornerGlow, flat and 4 or Metrics.WindowRadius)
+			self.DiamondLayer.Position = Offset(x, flat and y or 1)
+			self.DiamondLayer.Size = Dim2(1, -x - 1, 1, flat and -self.Chrome or -2)
+			self:_applySize(self.Width, self.Height)
+		end
+		self.Root.BackgroundTransparency = style and style.Root or 0
+		self.Surface.BackgroundTransparency = style and style.Surface or 0
+		self.Surface.CornerPatch.Visible = not flat
+		for _, section in self.Sections do section:_restyle() end
+		if flat then
+			for _, tab in self.Tabs do if tab.TopPaint then tab.TopPaint() end end
+			self:_layoutTop()
+			self._topExpiry()
+		end
+		self:_applyScene()
+		self:_applyWaifu()
+	end
+
+	local Scenes = {}
+
+	function Scenes.Hearts(win, holder)
+		local size, period, count = Vec2(85, 72), 2.8, 60
+		local hearts, columns, rows = {}, 0, 0
+		local clock, shown = 0, -1
+		return function(dt)
+			clock += dt
+			local wide, tall = math.ceil(win.Width / size.X), math.ceil((win.Height - win.Chrome) / size.Y)
+			if wide ~= columns or tall ~= rows then
+				columns, rows, shown = wide, tall, -1
+				local used = 0
+				for y = 0, tall - 1 do
+					for x = 0, wide - 1 do
+						used += 1
+						hearts[used] = hearts[used] or picture(holder, "hearts", { Size = Offset(size.X, size.Y), ImageRectSize = size, ImageColor3 = win.Style.Pattern })
+						hearts[used].Position = Offset(x * size.X, y * size.Y)
+						hearts[used].Visible = true
+					end
+				end
+				for extra = used + 1, #hearts do hearts[extra].Visible = false end
+			end
+			local index = floor(clock / period * count) % count
+			if index == shown then return end
+			shown = index
+			local rect = Vec2(index % 12 * size.X, index // 12 * size.Y)
+			for _, heart in hearts do heart.ImageRectOffset = rect end
+		end
+	end
+
+	function Scenes.Halloween(win, holder, front, extras)
+		local rng = Random.new()
+		local tile = 284
+		local pattern = picture(holder, "halloween", { Size = Dim2(1, tile, 1, tile), ScaleType = Enum.ScaleType.Tile, TileSize = Offset(tile, tile), ImageColor3 = win.Style.Pattern })
+		local haze = new("Frame", { BackgroundTransparency = 0, BackgroundColor3 = RGB(92, 50, 8), Size = Dim2(1, 0, 0, 110) }, holder)
+		new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new(0.62, 1) }, haze)
+		picture(holder, "web", { AnchorPoint = Vec2(1, 1), Position = Dim2(1, 0, 1, 0), Size = Offset(96, 96), ImageColor3 = RGB(58, 36, 28), ZIndex = 2 })
+		local drips = {}
+		for index = 1, 20 do
+			local width = rng:NextInteger(3, 6)
+			local body = new("Frame", { BackgroundTransparency = 0, BackgroundColor3 = Color3.new(1, 1, 1), Radius = 2, Size = Offset(width, 4) }, front)
+			new("UIGradient", { Rotation = 90, Color = ColorSequence.new(RGB(255, 122, 26), RGB(196, 44, 30)) }, body)
+			local drop = new("Frame", { BackgroundTransparency = 0, BackgroundColor3 = RGB(214, 58, 28), Radius = FULL, Size = Offset(width, width + 2), Visible = false }, front)
+			table.insert(drips, { Body = body, Drop = drop, X = (index - 0.5 + rng:NextNumber(-0.42, 0.42)) / 20, W = width, T = rng:NextNumber(), Rate = rng:NextNumber(0.1, 0.24), Max = rng:NextInteger(7, 13) + width, Fall = nil })
+		end
+		local bat = picture(extras, "bat", { AnchorPoint = Vec2(0.5, 0.5), Size = Offset(28, 13), ImageColor3 = RGB(255, 122, 26), ZIndex = 5 })
+		local hat = picture(extras, "hat", { AnchorPoint = Vec2(0.5, 1), Size = Offset(42, 30), Rotation = 12, ZIndex = 5 })
+		local clock = 0
+		return function(dt)
+			clock += dt
+			local shift = clock * 7 % tile
+			pattern.Position = Offset(-round(shift), -round(clock * 3.5 % tile))
+			for _, drip in drips do
+				drip.T += drip.Rate * dt
+				if drip.T >= 1 then
+					drip.T = 0
+					drip.Fall, drip.Speed = drip.Max, 10
+				end
+				local grow = drip.T < 0.12 and 1 - drip.T / 0.12 or (drip.T - 0.12) / 0.88
+				drip.Body.Position = Dim2(drip.X, 0, 0, -2)
+				drip.Body.Size = Offset(drip.W, 5 + grow * drip.Max)
+				if drip.Fall then
+					drip.Speed += 260 * dt
+					drip.Fall += drip.Speed * dt
+					drip.Drop.Visible = true
+					drip.Drop.BackgroundTransparency = clamp01(drip.Fall / 110)
+					drip.Drop.Position = Dim2(drip.X, 0, 0, drip.Fall)
+					if drip.Fall > 110 then
+						drip.Fall = nil
+						drip.Drop.Visible = false
+					end
+				end
+			end
+			local flap = math.abs(math.sin(clock * 7))
+			bat.Size = Offset(28, 8 + flap * 6)
+			bat.Position = Offset((win.Flat and 22 or 119) + math.sin(clock * 1.3) * 3, 14 + math.sin(clock * 2.1) * 2)
+			bat.Rotation = math.sin(clock * 1.3) * 10
+			local avatar = win.Flat and win.TopAvatar or win.Profile.Views[1].Image
+			hat.Visible = win:GetLook("Profile") == true
+			local at, size = avatar.AbsolutePosition - win.Root.AbsolutePosition, avatar.AbsoluteSize.X
+			hat.Position = Offset(at.X + size * 0.72, at.Y + size * 0.32)
+			hat.Size = Offset(size * 1.4, size)
+			hat.Rotation = 12 + math.sin(clock * 1.6) * 3
+		end
+	end
+
+	function Scenes.Xmas(win, holder, front, extras, outside)
+		local rng = Random.new()
+		picture(extras, "frost", { Size = Dim2(1, 0, 1, 0), ScaleType = Enum.ScaleType.Tile, TileSize = Offset(256, 256), ImageTransparency = 0.93, ZIndex = 0, Radius = 4 })
+		local sheen = new("Frame", { BackgroundTransparency = 0, BackgroundColor3 = Color3.new(1, 1, 1), Size = Dim2(1, 0, 1, 0), ZIndex = 0, Radius = 4 }, extras)
+		local sweep = new("UIGradient", { Rotation = 24, Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.35, 0.96), NumberSequenceKeypoint.new(0.5, 0.84), NumberSequenceKeypoint.new(0.65, 0.96), NumberSequenceKeypoint.new(1, 1),
+		}) }, sheen)
+		local flakes = {}
+		for index = 1, touchOnly() and 45 or 170 do
+			local size = rng:NextNumber() ^ 2 * 9 + 5
+			local frame = picture(outside, "flake", { Size = Offset(size, size), ImageTransparency = 1 })
+			table.insert(flakes, { Frame = frame, X = rng:NextNumber(), Y = rng:NextNumber(), Speed = 22 + size * 5, Phase = rng:NextNumber(0, 6), Sway = rng:NextNumber(5, 18), Base = rng:NextNumber(0, 0.2) })
+		end
+		local clock = 0
+		return function(dt)
+			clock += dt
+			sweep.Offset = Vec2(math.sin(clock * 0.35) * 0.45, 0)
+			local area, alpha = outside.AbsoluteSize, win.Fader.Alpha
+			if area.Y <= 0 then return end
+			for _, flake in flakes do
+				flake.Y += flake.Speed / area.Y * dt
+				if flake.Y > 1.02 then flake.Y, flake.X = -0.03, rng:NextNumber() end
+				flake.Frame.Position = UDim2.fromScale(flake.X + math.sin(clock * 0.7 + flake.Phase) * flake.Sway / area.X, flake.Y)
+				flake.Frame.ImageTransparency = 1 - (1 - flake.Base) * alpha
+			end
+		end
+	end
+
+	function Window:_applyScene()
+		local name = self.Style and self.Style.Scene or nil
+		local key = name and name .. tostring(self.Flat) or nil
+		if key ~= self.SceneKey then
+			self.SceneKey = key
+			if self.SceneStep then Jobs[self.SceneStep] = nil end
+			for _, frame in self.SceneFrames or {} do frame:Destroy() end
+			self.SceneFrames, self.SceneStep = {}, nil
+			if name then
+				local x, y = Metrics.ContentX, self.Flat and TopH or 0
+				local function layer(parent, zindex, props)
+					local frame = new("Frame", { Name = "Scene", ZIndex = zindex, Size = Dim2(1, 0, 1, 0) }, parent)
+					for prop, value in props or {} do frame[prop] = value end
+					table.insert(self.SceneFrames, frame)
+					return frame
+				end
+				local area = { Position = Offset(x, y), Size = Dim2(1, -x, 1, -self.Chrome), ClipsDescendants = true }
+				local holder, front, extras = layer(self.Root, 0, area), layer(self.Root, 2, area), layer(self.Root, name == "Xmas" and 0 or 7)
+				local outside = layer(self.Screen, 1)
+				local step = Scenes[name](self, holder, front, extras, outside)
+				NoFade[outside] = true
+				self.SceneStep = function(dt)
+					outside.Visible = self.Holder.Visible
+					if self.Holder.Visible then step(dt) end
+				end
+				self.SceneStep(0)
+				Jobs[self.SceneStep] = true
+			end
+		end
+		self:_applyBackdrop()
+		self:_applyGlow(false)
+	end
+
+	local function customWaifus()
+		local names = {}
+		if typeof(listfiles) ~= "function" or not hasFileApi() then return names end
+		pcall(function()
+			ensureFolder("nobulem")
+			ensureFolder(CustomFolder)
+			for _, path in listfiles(CustomFolder) do
+				local name = string.match(path, "([^/\\]+)%.[Pp][Nn][Gg]$")
+				if name and not table.find(Window.Waifus, name) then table.insert(names, name) end
+			end
+		end)
+		return names
+	end
+
+	function Window:WaifuNames()
+		local names = { "Auto", "None" }
+		for _, name in Window.Waifus do table.insert(names, name) end
+		for _, name in customWaifus() do table.insert(names, name) end
+		return names
+	end
+
+	function Window:_buildWaifu()
+		local WaifuW, WaifuH = 148, 125
+		local rng = Random.new()
+		local group = new("Frame", { Name = "WaifuGroup", Position = Offset(28, 0), Size = Offset(0, 0), ZIndex = 4 }, self.Holder)
+		local groupScale = new("UIScale", { Scale = 1 }, group)
+		local clip = new("Frame", { Name = "Waifu", Position = Offset(0, -WaifuH), Size = Offset(WaifuW, WaifuH), ClipsDescendants = true, ZIndex = 4, Visible = false }, group)
+		local body = new("ImageLabel", { Size = Offset(WaifuW, WaifuH), ImageTransparency = 1, ScaleType = Enum.ScaleType.Fit }, clip)
+		local hands = new("ImageLabel", { Position = Offset(0, -23), Size = Offset(WaifuW, 42), ImageRectOffset = Vec2(640, 0), ImageRectSize = Vec2(320, 90), ImageTransparency = 1, ZIndex = 5, Visible = false }, group)
+		local bubble = new("Frame", { Name = "Bubble", AnchorPoint = Vec2(0, 1), Position = Offset(WaifuW - 6, -52), Size = Offset(196, 102), Rotation = -7, ZIndex = 6, Visible = false }, group)
+		local scale = new("UIScale", { Scale = 0 }, bubble)
+		local fill = picture(bubble, "bubblefill", { Size = Dim2(1, 0, 1, 0) })
+		local ring = picture(bubble, "bubble", { Size = Dim2(1, 0, 1, 0), ZIndex = 2 })
+		bind(ring, "ImageColor3", "Accent")
+		local text = new("TextLabel", {
+			Raw = true, Text = "", TextColor3 = Color3.new(1, 1, 1), TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Center, TextYAlignment = Enum.TextYAlignment.Center,
+			AnchorPoint = Vec2(0.5, 0.5), Position = UDim2.fromScale(0.495, 0.485), Size = UDim2.fromScale(0.72, 0.56), ZIndex = 3,
+		}, bubble)
+		local marker = Font.new("rbxasset://fonts/families/PermanentMarker.json")
+		text:GetPropertyChangedSignal("FontFace"):Connect(function() if text.FontFace ~= marker then text.FontFace = marker end end)
+		text.FontFace, text.TextScaled = marker, true
+		new("UITextSizeConstraint", { MaxTextSize = 25, MinTextSize = 8 }, text)
+		local shade = new("UIGradient", { Rotation = 90 }, text)
+		bind(shade, "Color", function() return ColorSequence.new(Color3.new(1, 1, 1), Current.Accent:Lerp(Color3.new(1, 1, 1), 0.35)) end)
+		for _, inst in { body, hands, fill, ring, text } do NoFade[inst] = true end
+		local waifu = { Rise = 0, Pop = 0, Next = 1.4, Until = nil, Blink = 3, Clock = 0 }
+		self.WaifuState = waifu
+		local lastLine
+
+		local function place()
+			local screen = self.Screen
+			local area, at, size = screen.AbsoluteSize, self.Holder.AbsolutePosition - screen.AbsolutePosition, self.Holder.AbsoluteSize
+			local above = at.Y / 160
+			if above >= (waifu.Docked and 0.55 or 0.45) then
+				waifu.Docked, waifu.Hidden = false, false
+				groupScale.Scale = math.min(1, above)
+				group.Position = Offset(28, 0)
+				bubble.Position, bubble.Size = Offset(WaifuW - 6, -52), Offset(196, 102)
+				return
+			end
+			local left, right = at.X, area.X - at.X - size.X
+			local gap = math.max(left, right)
+			local fit = math.min(1, (gap - 8) / WaifuW, area.Y / 300)
+			waifu.Docked, waifu.Hidden = true, fit < 0.38
+			if waifu.Hidden then return end
+			groupScale.Scale = fit
+			local x = right >= left and at.X + size.X + (right - WaifuW * fit) / 2 or (left - WaifuW * fit) / 2
+			group.Position = Offset(round(x - at.X), round(area.Y - at.Y - 18 * fit))
+			bubble.Position, bubble.Size = Offset(4, -WaifuH + 6), Offset(144, 76)
+		end
+
+		function waifu.Say(line)
+			local pool = self.Style and self.Style.Lines or Lines
+			if not line then
+				repeat line = pool[rng:NextInteger(1, #pool)] until line ~= lastLine or #pool == 1
+			end
+			lastLine = line
+			setText(text, line)
+			waifu.Until = waifu.Clock + 4.5
+			animate(waifu, "Pop", 1, "Settle", { Step = function(value) scale.Scale = value end })
+		end
+
+		function waifu.Load(name)
+			waifu.Name = name
+			clip.Visible, hands.Visible, bubble.Visible = false, false, false
+			waifu.Ready = false
+			if not name then return end
+			local builtin = table.find(Window.Waifus, name) ~= nil
+			local function show(asset)
+				if waifu.Name ~= name or clip.Parent == nil then return end
+				waifu.Builtin, waifu.Ready = builtin, true
+				body.Image, hands.Image = asset, asset
+				body.ImageRectSize = builtin and Vec2(320, 270) or Vec2(0, 0)
+				body.ImageRectOffset = Vec2(0, 0)
+				waifu.Lift = name == "Snowman" and 12 or 0
+				hands.Position = Offset(0, -23 - waifu.Lift)
+				waifu.Rise, waifu.Until = 0, nil
+				waifu.Next = waifu.Clock + 1.2
+				snap(waifu, "Pop", 0)
+				scale.Scale = 0
+			end
+			if builtin then
+				fetch("waifu_" .. string.gsub(string.lower(name), " ", "_"), show)
+			else
+				local asset = customAsset(CustomFolder .. "/" .. name .. ".png")
+				if asset then show(asset) end
+			end
+		end
+
+		local function step(dt)
+			if not waifu.Ready then return end
+			local visible = self.Holder.Visible
+			if not visible then
+				waifu.Rise, waifu.Until, waifu.Next = 0, nil, waifu.Clock + 1.2
+				snap(waifu, "Pop", 0)
+				scale.Scale = 0
+				bubble.Visible = false
+				return
+			end
+			waifu.Clock += dt
+			local clock, alpha = waifu.Clock, self.Fader.Alpha
+			place()
+			group.Visible = not waifu.Hidden
+			waifu.Rise = math.min(1, waifu.Rise + dt * 1.9)
+			local rise = 1 - (1 - waifu.Rise) ^ 3
+			clip.Visible, hands.Visible = true, waifu.Builtin and waifu.Rise > 0.35
+			local bob = 1.5 + math.sin(clock * 1.9) * 1.5
+			body.Position = UDim2.new(0, 0, (1 - rise), bob)
+			body.ImageTransparency = 1 - alpha
+			hands.ImageTransparency = 1 - alpha * clamp01((waifu.Rise - 0.35) * 4)
+			if waifu.Builtin then
+				if clock > waifu.Blink + 0.13 then waifu.Blink = clock + rng:NextNumber(2.2, 5.5) end
+				body.ImageRectOffset = Vec2(clock > waifu.Blink and 320 or 0, 0)
+			end
+			local talk = self:GetLook("Bubbles")
+			if waifu.Until and (clock > waifu.Until or not talk) then
+				waifu.Until, waifu.Next = nil, clock + rng:NextNumber(18, 40)
+				animate(waifu, "Pop", 0, "Fast", { Step = function(value) scale.Scale = value end })
+			elseif not waifu.Until and talk and clock > waifu.Next then
+				waifu.Say()
+			end
+			bubble.Visible = scale.Scale > 0.02
+			bubble.Rotation = -7 + math.sin(clock * 1.4) * 1.5
+			fill.ImageTransparency, ring.ImageTransparency, text.TextTransparency = 1 - alpha, 1 - alpha, 1 - alpha
+		end
+		Jobs[step] = true
+		table.insert(self.Jobs, step)
+	end
+
+	function Window:_applyWaifu()
+		if not self.WaifuState then self:_buildWaifu() end
+		local wanted = self:GetLook("Waifu")
+		if wanted == "Auto" then wanted = self.Style and self.Style.Waifu or nil end
+		if wanted == "None" then wanted = nil end
+		if wanted ~= self.WaifuState.Name then self.WaifuState.Load(wanted) end
+	end
+end
+
 local Blossom = { Themes = Themes, ThemeOrder = ThemeOrder, Metrics = Metrics, Fonts = Fonts, Current = Current }
 
 local LastWindow
@@ -6465,10 +7230,18 @@ function Blossom.new(options)
 	local savedTheme = Window:GetLook("Theme")
 	local startTheme = Themes[savedTheme] and savedTheme or options.Theme and Themes[options.Theme] and options.Theme or DefaultTheme
 	for key, value in Themes[startTheme] do Current[key] = value end
+	Metrics.ContentX = Metrics.SidebarW + 1
 	if options.Font then FontFamily = Fonts[options.Font] or options.Font end
 	local minSize = options.MinSize or Vec2(Metrics.MinWindowW, Metrics.MinWindowH)
 	minSize = Vec2(minSize.X - minSize.X % 2, minSize.Y - minSize.Y % 2)
 	local startSize = options.Size or Vec2(Metrics.WindowW, Metrics.WindowH)
+	local camera = workspace.CurrentCamera
+	local view = camera and camera.ViewportSize or Vec2(1280, 720)
+	if view.X > 100 and view.Y > 100 then
+		local fitW, fitH = math.max(440, floor(view.X - 16)), math.max(260, floor(view.Y - 16))
+		startSize = Vec2(math.min(startSize.X, fitW), math.min(startSize.Y, fitH))
+		minSize = Vec2(math.min(minSize.X, fitW - fitW % 2), math.min(minSize.Y, fitH - fitH % 2))
+	end
 	local startW, startH = evenClamp(startSize.X, minSize.X, math.huge), evenClamp(startSize.Y, minSize.Y, math.huge)
 	local win = setmetatable({
 		Width = startW, Height = startH, MinSize = minSize, ColumnW = (startW - Metrics.ContentX - Metrics.Pad * 3) / 2,
@@ -6547,9 +7320,10 @@ function Blossom.new(options)
 	win.SearchLabel = label(searchButton, { Fg = "InactiveText", Text = "Search", X = 28, RowH = Metrics.SearchH - 2, Right = 6 })
 	searchButton.MouseButton1Click:Connect(function() win:OpenSearch() end)
 
-	new("Frame", { Bg = "Outline", Position = Offset(Metrics.SidebarW, 0), Size = Dim2(0, 1, 1, 0) }, root)
+	win.SideLine = new("Frame", { Bg = "Outline", Position = Offset(Metrics.SidebarW, 0), Size = Dim2(0, 1, 1, 0) }, root)
 	local surface = new("Frame", { Name = "Surface", Bg = "Tab", Position = Offset(Metrics.ContentX, 0), Size = Dim2(1, -Metrics.ContentX, 1, 0), Radius = Metrics.WindowRadius, ZIndex = 0 }, root)
 	new("Frame", { Name = "CornerPatch", Bg = "Tab", Size = Dim2(0, 12, 1, 0) }, surface)
+	win.Surface = surface
 	win:_buildBackdrop()
 	local content = new("Frame", { Position = Offset(Metrics.ContentX, 0), Size = Dim2(1, -Metrics.ContentX, 1, 0) }, root)
 	win.Content = content
@@ -6574,6 +7348,7 @@ function Blossom.new(options)
 	win:_buildPicker()
 	win:_buildLook()
 	win:_buildSearch()
+	win:_applyStyle()
 	if UserInputService.TouchEnabled and options.TouchButton ~= false then win:_buildTouchButton() end
 	if options.Resizable ~= false then win:_buildResize() end
 	win:_placeOverlays()
@@ -6662,7 +7437,8 @@ function Blossom.new(options)
 		if win.CurrentTab then
 			for _, column in win.CurrentTab.Columns do
 				local y = column.Scroll.CanvasPosition.Y
-				local showTop, showBottom = y > 1, y < column.ContentH - column.Scroll.AbsoluteSize.Y - 1
+				local solid = not (win.Style and win.Style.Root)
+				local showTop, showBottom = solid and y > 1, solid and y < column.ContentH - column.Scroll.AbsoluteSize.Y - 1
 				if showTop ~= column.ShowTop then
 					column.ShowTop = showTop
 					animate(column.FadeTop, "BackgroundTransparency", showTop and 0 or 1, "Fast")
