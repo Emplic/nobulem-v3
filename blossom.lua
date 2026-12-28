@@ -919,6 +919,13 @@ local Shadows = {
 -- UIShadow is still rolling out, so clients without it simply draw no shadow.
 local ShadowsAvailable = pcall(function() Instance.new("UIShadow"):Destroy() end)
 
+local function addSoftTint(parent, height)
+	local clip = new("Frame", { Size = Dim2(1, 0, 0, height), ClipsDescendants = true }, parent)
+	local tint = new("Frame", { Bg = "Accent", Size = Dim2(1, 0, 0, height + 12), Radius = Metrics.FloatRadius }, clip)
+	new("UIGradient", { Transparency = NumberSequence.new(0.86, 1) }, tint)
+	return clip, tint
+end
+
 local function addShadow(inst, style)
 	if not ShadowsAvailable then return nil end
 	local preset = Shadows[style]
@@ -1153,6 +1160,11 @@ local Icons = {
 	},
 	search = { { "r", 2, 2, 9, 9, FULL, 0, 1.7 }, { "f", 9.6, 11.2, 5.6, 2, FULL, 45 } },
 	user = { { "f", 5, 1, 6, 6, FULL }, { "f", 2.5, 8.5, 11, 6.5, 3 } },
+	keyboard = {
+		{ "r", 1, 3, 14, 10, 2, 0, 1 },
+		{ "f", 4, 6, 1, 1 }, { "f", 6, 6, 1, 1 }, { "f", 9, 6, 1, 1 }, { "f", 11, 6, 1, 1 },
+		{ "f", 5, 9, 6, 1 },
+	},
 	key = {
 		{ "f", 1, 8.5, 7, 7, FULL }, { "f", 6.2, 5, 9, 2.2, 0.6, -45 }, { "f", 11.2, 4.6, 3.4, 2, 0.4, 45 },
 		{ "h", 3.1, 10.6, 2.8, 2.8, FULL },
@@ -2844,41 +2856,35 @@ function Window:SetHotkeyActive(object, active)
 	local entry = self.HotkeyEntries[object]
 	local shouldShow = active and object.Key ~= nil
 	if shouldShow and not entry then
-		local frame = new("Frame", { Bg = "Background", Size = Offset(40, 24), Radius = Metrics.FloatRadius, Border = "Outline", Visible = false }, self.Hotkeys)
-		new("Frame", { Bg = "Accent", Position = Offset(1, 5), Size = Offset(2, 14), Radius = Metrics.SmallRadius }, frame)
-		local text = label(frame, { Split = " - ", TextSize = 12, X = Metrics.Pad, RowH = 24, Weight = Enum.FontWeight.SemiBold })
-		entry = { Frame = frame, Label = text, Fader = newFader(frame) }
+		local frame = new("Frame", { Position = Offset(-10, self.HotkeyRowY(#self.HotkeyOrder + 1)), Size = Dim2(1, 0, 0, 24), Visible = false }, self.HotkeyList)
+		local text = label(frame, { TextSize = 12, X = 11, RowH = 24, W = 150, Truncate = Enum.TextTruncate.AtEnd })
+		local pill = new("Frame", { Bg = "Element", AnchorPoint = Vec2(1, 0), Position = Dim2(1, -9, 0, 4), Size = Offset(20, 16), Radius = Metrics.Radius, Border = "Outline" }, frame)
+		local key = label(pill, { Raw = true, Fg = "Accent", TextSize = 11, Weight = Enum.FontWeight.SemiBold, RowH = 16, W = 20 })
+		entry = { Frame = frame, Label = text, Key = key, Pill = pill, Fader = newFader(frame) }
 		self.HotkeyEntries[object] = entry
 		table.insert(self.HotkeyOrder, object)
-		text:GetPropertyChangedSignal("TextBounds"):Connect(function()
-			frame.Size = Offset(math.ceil(text.TextBounds.X) + Metrics.Pad * 2, 24)
-		end)
-		setText(text, (object.Name or "Key") .. " - " .. keyName(object.Key))
-		frame.Size = Offset(math.ceil(text.TextBounds.X) + Metrics.Pad * 2, 24)
-		frame.Position = Offset(-14, 33 * #self.HotkeyOrder + 1)
+		text:GetPropertyChangedSignal("TextBounds"):Connect(function() self.HotkeyFit() end)
+		key:GetPropertyChangedSignal("TextBounds"):Connect(function() self.HotkeyFit() end)
+		setText(text, object.Name or "Key")
+		setText(key, keyName(object.Key))
 		entry.Fader:Show()
 	elseif entry and shouldShow then
-		setText(entry.Label, (object.Name or "Key") .. " - " .. keyName(object.Key))
+		setText(entry.Label, object.Name or "Key")
+		setText(entry.Key, keyName(object.Key))
 		return
 	elseif entry then
 		self.HotkeyEntries[object] = nil
 		table.remove(self.HotkeyOrder, table.find(self.HotkeyOrder, object))
-		animate(entry.Frame, "Position", Offset(-14, entry.Frame.Position.Y.Offset), "Smooth")
+		animate(entry.Frame, "Position", Offset(-10, entry.Frame.Position.Y.Offset), "Smooth")
 		entry.Fader:Hide(function() entry.Frame:Destroy() end)
 	else
 		return
 	end
-	for index, key in self.HotkeyOrder do
-		animate(self.HotkeyEntries[key].Frame, "Position", Offset(1, 33 * index + 1), "Settle")
+	for index, item in self.HotkeyOrder do
+		animate(self.HotkeyEntries[item].Frame, "Position", Offset(0, self.HotkeyRowY(index)), "Settle")
 	end
+	self.HotkeyFit()
 end
-
-local NotifyKinds = {
-	success = { Icon = "check", Color = RGB(112, 205, 132) },
-	error = { Icon = "cross", Color = RGB(255, 92, 92), Border = RGB(122, 46, 50), Duration = 5 },
-	warning = { Icon = "alert", Color = RGB(245, 184, 76), Border = RGB(112, 86, 40), Duration = 4 },
-	info = { Icon = "info", Color = RGB(113, 159, 226) },
-}
 
 function Window:Notify(options)
 	if self.Quiet then return end
@@ -4997,7 +5003,7 @@ function Window:BuildSettings(tab)
 	self:_readOverlays()
 	self.SettingsBuilt = true
 	menu:Toggle({ Name = "Watermark", Default = self.OverlayOn.Watermark, Flag = OverlayFlags.Watermark, Callback = function(value) self:_setOverlay("Watermark", value) end })
-	self.HotkeyToggle = menu:Toggle({ Name = "Hotkey List", Default = self.OverlayOn.Hotkeys, Flag = OverlayFlags.Hotkeys, Callback = function(value) self:_setOverlay("Hotkeys", value) end })
+	self.HotkeyToggle = menu:Toggle({ Name = "Keybind List", Default = self.OverlayOn.Hotkeys, Flag = OverlayFlags.Hotkeys, Callback = function(value) self:_setOverlay("Hotkeys", value) end })
 	if self.Started then self:_showOverlays() end
 	menu:Toggle({ Name = "Profile Card", Default = self:GetLook("Profile"), NoSave = true, Callback = function(value) self:SetLook("Profile", value) end })
 	menu:Toggle({ Name = "Session Stats", Default = self:GetLook("Stats"), NoSave = true, Callback = function(value) self:SetLook("Stats", value) end })
@@ -5024,23 +5030,27 @@ end
 
 function Window:_buildWatermark(options)
 	local player = Players.LocalPlayer
-	local frame = new("Frame", { Bg = "Background", Size = Offset(298, 28), Radius = Metrics.FloatRadius, Border = "Outline", Active = true }, self.Screen)
-	self:_trackLogo(makeIcon(frame, self.Logo or "logo", 16, self.LogoColor, "Background", { Position = Offset(8, 6) }))
-	local function text(value, size, weight, raw)
-		return label(frame, { Raw = raw or true, Text = value, TextSize = size, Weight = weight, RowH = 28, W = 10 })
+	local height = 30
+	local frame = new("Frame", { Bg = "Background", Size = Offset(298, height), Radius = Metrics.FloatRadius, Border = "Outline", Active = true }, self.Screen)
+	local _, tint = addSoftTint(frame, height)
+	tint.Size = Dim2(1, 0, 1, 0)
+	self:_trackLogo(makeIcon(frame, self.Logo or "logo", 18, self.LogoColor, "Background", { Position = Offset(10, 6) }))
+	local function text(value, weight, raw, color)
+		return label(frame, { Raw = raw or true, Text = value, TextSize = 12, Weight = weight, Y = -1, RowH = height, W = 10, Fg = color })
 	end
-	local function sep()
-		return new("Frame", { Bg = "Outline", Position = Offset(0, 7), Size = Offset(1, 14) }, frame)
+	local function divider()
+		return new("Frame", { Bg = "InactiveText", BackgroundTransparency = 0.6, Size = Offset(1, 12) }, frame)
 	end
-	local first, firstSep = text(options.Script or "blossom.lua", 12, Enum.FontWeight.Medium), sep()
-	local userIcon = makeIcon(frame, "user", 13, "Text", "Background")
-	local third = text(("%s (@%s)"):format(player.DisplayName, player.Name), 11, Enum.FontWeight.SemiBold, "name")
+	local first = { text(options.Script or "blossom.lua", Enum.FontWeight.Bold) }
+	local user = { text(player.DisplayName, Enum.FontWeight.SemiBold, "name"), divider(), Icon = makeIcon(frame, "user", 13, "Text", "Background") }
+	local rate = { text("", Enum.FontWeight.Medium, true, "Accent"), divider(), Slot = 0 }
+	local delay = { text("", Enum.FontWeight.Medium, true, "Accent"), divider(), Slot = 0 }
 	local blocks = {}
 	local layout
 	local function block(index)
 		local entry = blocks[index]
 		if entry then return entry end
-		entry = { text("", 12, index == 1 and Enum.FontWeight.SemiBold or Enum.FontWeight.Medium), sep() }
+		entry = { text("", Enum.FontWeight.Medium, true, "InactiveText"), divider() }
 		entry[1]:GetPropertyChangedSignal("TextBounds"):Connect(function() layout() end)
 		blocks[index] = entry
 		return entry
@@ -5060,30 +5070,58 @@ function Window:_buildWatermark(options)
 		layout()
 	end
 	function layout()
-		local x = 31
-		local entries = { { first, firstSep } }
+		local x = 36
+		local entries = { first }
 		for _, entry in blocks do
 			if entry[1].Visible then table.insert(entries, entry) end
 		end
+		table.insert(entries, user)
+		table.insert(entries, rate)
+		if delay[1].Text ~= "" then table.insert(entries, delay) end
+		delay[2].Visible = delay[1].Text ~= ""
 		for _, entry in entries do
+			if entry[2] then
+				entry[2].Position = Offset(x + 10, 9)
+				x += 21
+			end
+			if entry.Icon then
+				entry.Icon.Root.Position = Offset(x, 8)
+				x += 19
+			end
 			local width = math.ceil(entry[1].TextBounds.X)
-			entry[1].Size = Offset(width + 1, 28)
+			if entry.Slot then
+				if width > entry.Slot or entry.Slot - width > 4 then entry.Slot = width end
+				width = entry.Slot
+			end
+			entry[1].Size = Offset(width + 1, height)
 			entry[1].Position = Offset(x, entry[1].Position.Y.Offset)
-			x += width + 8
-			entry[2].Position = Offset(x, 7)
-			x += 9
+			x += width
 		end
-		userIcon.Root.Position = Offset(x, 7)
-		x += 20
-		local width = math.ceil(third.TextBounds.X)
-		third.Size = Offset(width + 1, 28)
-		third.Position = Offset(x, third.Position.Y.Offset)
-		frame.Size = Offset(x + width + Metrics.Pad, 28)
+		local size = Offset(x + 12, height)
+		if frame.Size == size then return end
+		frame.Size = size
 		self:_placeOverlays()
 	end
-	for _, entry in { first, third } do
-		entry:GetPropertyChangedSignal("TextBounds"):Connect(layout)
+	for _, entry in { first, user, rate, delay } do
+		entry[1]:GetPropertyChangedSignal("TextBounds"):Connect(layout)
 	end
+	local item
+	pcall(function() item = game:GetService("Stats").Network.ServerStatsItem["Data Ping"] end)
+	local frames, clock = 0, 0
+	local function step(dt)
+		frames += 1
+		clock += dt
+		if clock < 0.5 then return end
+		local count = round(frames / clock)
+		frames, clock = 0, 0
+		if not frame.Visible then return end
+		local ok, lag = pcall(function() return item:GetValue() end)
+		setText(rate[1], count .. " fps")
+		setText(delay[1], ok and round(lag) .. " ms" or "")
+	end
+	setText(rate[1], "- fps")
+	Jobs[step] = true
+	table.insert(self.Jobs, step)
 	self.Watermark = frame
 	self.WatermarkLayout = layout
 	self:SetWatermarkBuild(options.Build or "release")
@@ -5091,18 +5129,40 @@ function Window:_buildWatermark(options)
 end
 
 function Window:_buildHotkeys()
+	local headH, rowH, widest = 30, 24, 260
 	local holder = new("Frame", { Size = Offset(200, 300) }, self.Screen)
-	local head = new("Frame", { Bg = "Background", Position = Offset(1, 1), Size = Offset(88, 25), Radius = Metrics.FloatRadius, Border = "Outline", Active = true }, holder)
-	makeIcon(head, "key", 14, "Accent", "Background", { Position = Offset(9, 5) })
-	local text = label(head, { Text = "Hotkeys", TextSize = 12, Weight = Enum.FontWeight.SemiBold, X = 31, RowH = 25 })
-	local function fit() head.Size = Offset(math.ceil(text.TextBounds.X) + 41, 25) end
-	text:GetPropertyChangedSignal("TextBounds"):Connect(fit)
-	fit()
-	self.Hotkeys = holder
+	local panel = new("Frame", { Bg = "Background", Position = Offset(1, 1), Size = Offset(150, headH), Radius = Metrics.FloatRadius, Border = "Outline" }, holder)
+	addSoftTint(panel, headH)
+	local head = new("Frame", { Size = Dim2(1, 0, 0, headH), Active = true }, panel)
+	makeIcon(head, "keyboard", 16, "Accent", "Background", { Position = Offset(10, 7) })
+	local title = label(head, { Text = "Keybinds", TextSize = 12, Weight = Enum.FontWeight.Bold, X = 34, Y = -1, RowH = headH })
+	local count = label(head, { Raw = true, Fg = "InactiveText", TextSize = 11, Y = -1, RowH = headH, Right = 11 })
+	count.TextXAlignment = Enum.TextXAlignment.Right
+	local line = new("Frame", { Bg = "Outline", Position = Offset(0, headH - 1), Size = Dim2(1, 0, 0, 1), Visible = false }, panel)
+	local list = new("Frame", { Position = Offset(0, headH), Size = Dim2(1, 0, 1, -headH), ClipsDescendants = true }, panel)
+	self.HotkeyRowY = function(index) return 4 + (index - 1) * rowH end
+	self.HotkeyFit = function()
+		local width = math.max(140, math.ceil(title.TextBounds.X) + 68)
+		for _, object in self.HotkeyOrder do
+			local entry = self.HotkeyEntries[object]
+			local keyW = math.max(20, math.ceil(entry.Key.TextBounds.X) + 11)
+			entry.Pill.Size = Offset(keyW, 16)
+			entry.Key.Position = Offset(floor((keyW - entry.Key.TextBounds.X) / 2), entry.Key.Position.Y.Offset)
+			entry.Key.Size = Offset(keyW, 16)
+			entry.Label.Size = Offset(widest - keyW - 34, rowH)
+			width = math.max(width, math.min(widest, math.ceil(entry.Label.TextBounds.X) + keyW + 36))
+		end
+		local active = #self.HotkeyOrder
+		setText(count, active > 0 and tostring(active) or "")
+		line.Visible = active > 0
+		animate(panel, "Size", Offset(width, headH + (active > 0 and active * rowH + 8 or 0)), "Settle")
+	end
+	title:GetPropertyChangedSignal("TextBounds"):Connect(self.HotkeyFit)
+	self.Hotkeys, self.HotkeyList = holder, list
+	self.HotkeyFit()
 	self:_makeDraggable(head, holder)
 end
 
--- Everything anchored to the screen is placed at whole pixels, the main defence against blurry text.
 function Window:_placeOverlays()
 	local size = self.Screen.AbsoluteSize
 	if size.X <= 0 then return end
