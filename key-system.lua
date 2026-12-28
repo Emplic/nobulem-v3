@@ -81,37 +81,49 @@ if Sale then
     config.LifetimePrice, config.MonthlyPrice, config.LifetimeRobux = Sale.LifetimePrice, Sale.MonthlyPrice, Sale.LifetimeRobux
 end
 
-local IsChristmas = (function()
-    local ok, now = pcall(os.date, "*t")
-    return ok and type(now) == "table" and now.month == 12
-end)()
-local CHRISTMAS_LOGO_URL = "https://raw.githubusercontent.com/Emplic/nobulem-v3/main/assets/nobulem-christmas.png"
-local CHRISTMAS_LOGO_FILE = "nobulem_assets/nobulem-christmas-v1.png"
-local ChristmasLogoAsset
+local Art = {
+    Data = {
+        gem = "iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAMAAADVRocKAAAAkFBMVEUAAADY2Nj5+fnGxsbo6OiIiIi3t7eWlpanp6cREREoKCg5OTm3t7eqqqpZWVmXl5eIiIhISEgcHBx1dXWFhYVjY2NsbGyYmJg1NTV0dHRNTU1bW1s2NjZ9fX2ampojIyPBwcGhoaEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAARuDV1AAAAMHRSTlMA/v7+/v79/v4RMEnTzW2yq1Yjj5t4ick9fGVbDKCIE9O/AAAAAAAAAAAAAAAAAAAb/uJ5AAADPklEQVR42u2Z63LjIAyFURDg2Ent3Npkb919/5dcSHPhImHs2DM7sz7/OtNIgfNJCCLEokWLFv2/WvdLrMeH3yGEkkoBhjKqAhkI3oq/PqzCYCut1CpSpSoMkto/6sIEmyg+YqVMnEArEy0TcFMW/5LEt/uh4wSglIx3Eo8l8c9pfBsM4gSolMZkDbuCBJDER+sxxglWxpmQaN8bv00XQFngXDZpfNz2xX8j4jsk0wQOXSLDIR+/JsI7C2SagHLZZWiyCX5TC5CEx6wJKHMVfqTio6YsYEywGdpMiyDjW48rKoGmEwCe+BZBxqfKLGOCzVAXtwi2zNhSy7WMCx3fWkCUGe8y2zLOTHy6zHImMC2DMYC14FpqkslAtIyWWwBdZlkTqJbxxsWnO12PCWnLqLnw7jRjLGBLjWgZ6w2y/+m+JnJ8GQm0DRL0p98ijJpendeUuhniq9bvep3UnIzdB1pQKVUxn6r0x48yE2ydZSjiclsLokrYsyUj2TqwFVJxCWTS8OocRmwla24BTcG8eJelHbky4OKTU+SJyaC5dm24HQLm5D8iZwJ34NA7BB07E+EQEzSTADKzEQ0rAyoHqc6MFWvJmCDJZl2VAdoPK3nkcJA2Ay83N1BLIe2/5lCwUqAiaQG894/vByzqFmSf4AHtgZUAlYIUPsruUFss6BbUDunCm20Ka2oCCWnpLTOFVSagUpA2A27iqQmmD9Lye/h1TMJkjzBvQQmgGVhjUBNIywDNwBqBGkNaCigPawRqbMFmxNNLCGsIanKY1WKEav5YiyFtxCg1LKg62CH4NvZhyoc1ONYCSIcCysDqgxpAOhxQXx1SoPoWjAGUhtUD1Yd0K158ftykoPqQ6v2LCZ6wPkH1J65GvKwmMeHZJ8YDSsH6APUBKZymeQZ+x2D+ehxm8HOqh+YbrLdj7Q4ptNM9ZX/Bepu/7pBuxYRv5ZsnqPeJ63VAA1jlo1vc+0QjJlXzAPULUtiJieWm4mu3uO7QsBGiTHYqdiZcIYXDHL+KdOjmL9cnpgTU1x/X5Ww9TwpoeIXT7pGjmhbQAFbtnn2q83w/TtU2gWnEjPpu1GXeH9h+tWJurcWiRYv+Nf0F8qEyYl8j+SwAAAAASUVORK5CYII=",
+        glow = "iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAQAAAAAYLlVAAADk0lEQVR42sVZ247qMAycXfX//3dpYp8HROPLOAks7GklWkGJp+O786UKQKFQCBQdgo6Oho6GhobTnDecuF2f9/PH3I9f7b/u69zXvK9/l6VQ4Bv2UMQjf2O/1eL32X/DcZjFxqLqrnbB+BQTqenpCZzjejyfcFD0WnTnredvrxGA0lOK76vnPXOWtQkTB+RiQCCXUFnCmHEWWZsAOcwfxZzq7gYUWTKDxEC2D8dADwxYEOrAWAiyyYzlIlqBDhUMugX9+uzm3kMQB3iuLCuUGPGdAQtgCM5nDwpSw9LaXKkiKgD2FHNX28ncQkr3PdCMDaghP4KwLHTCx0o89wXKwMgGnULpzi5qVnRiE+oZUODCzxngEDoRrsFpmUGqjQPNMeABtJDJdmDk+KEhg2i0AZuQvRk2c30GQuWUNBCdFyWS/OBRFdg7DoMZJQNBcsFpyHmoQAKAwUAjMFjsUKoGkq48gBwJmrGEVnDAA5cSFrBiQJ2vd0O+LaxqMDLxCp4TFgAYAxULPIhroQZqhMMMOzHEzEIO10KS10MZCBHxAnALDHgzrDhgXhFdMnoBLdQ4A9EQKxZ64RPr3DBloFZCBrHjC1IZoAeAxICQcDTE2wA184ZFSj5wujJSiqQ8s4Rshry8LeLAzdiAD8csIPWJSw5H7LvvPwPA7ICz4IHMM6KuADyU0IkdRA6qWqEXblgaoVI/YMVZSwkqKqEqUcqGbQZgBaETZ5xnAsrAT6hWxLUozBu6c0Df+XdqgJOG9hEH4JpSH44YC/7Tv39PncO0PWcANLQizNxauGYVbLw/B6CkH+qFMqryTEII1mcBKGlFWK8UwxALQNhnAKaQEtKsCm3X4tsrScQTAKcpFTgDTBHxU8oYuBxS3VzXVkPITLA+MYvXPQC+ZJYJCzIVnRPQkgGmAnWjiDgdqK6+IdmcFFoGGABdjCqqTgA7+vdleYQgSxD1eGJbvFXBjAMl/T9rwZ4Wb0sykBFkjAmaxLLqF/viOQMI4jWIksSOvip+2AD3BKYKC0x2JgC7AFYQmOBM/JPix5SsMsQ8up7NBF84KgB4cnr+ongLAG6p9WA+TsfxKoCethm04AF03PIL4YwBhJ2RvGfyRuF2XJ93fCogxaDhHQDYppMm23ijcLtlk+0AE7FvEp4ZABX0IdFx267eetvbivu1Cvgm08cE551T0I2ljx9HEPMnQu3x9ecSw/H9n+XjHxDymJvdcMuFAAAAAElFTkSuQmCC",
+    },
+}
 
-local function LoadChristmasLogo(onReady)
-    if not IsChristmas then return nil end
-    if ChristmasLogoAsset then return ChristmasLogoAsset end
-    local loader = getcustomasset or getsynasset
-    if typeof(loader) ~= "function" or typeof(isfile) ~= "function" or typeof(writefile) ~= "function" then return nil end
-    local function asset()
-        local ok, id = pcall(loader, CHRISTMAS_LOGO_FILE)
-        ChristmasLogoAsset = ok and type(id) == "string" and id ~= "" and id or nil
-        return ChristmasLogoAsset
+function Art.Decode(text)
+    local alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+    local lookup, out, bits, count = {}, {}, 0, 0
+    for index = 1, 64 do lookup[string.byte(alphabet, index)] = index - 1 end
+    for index = 1, #text do
+        local value = lookup[string.byte(text, index)]
+        if value then
+            bits = bits * 64 + value
+            count += 6
+            if count >= 8 then
+                count -= 8
+                table.insert(out, string.char(bits // 2 ^ count))
+                bits %= 2 ^ count
+            end
+        end
     end
-    local ok, cached = pcall(isfile, CHRISTMAS_LOGO_FILE)
-    if ok and cached then return asset() end
-    local save = writefile
-    task.spawn(function()
-        local fetched, body = pcall(function() return game:HttpGet(CHRISTMAS_LOGO_URL) end)
-        if not fetched or type(body) ~= "string" or string.sub(body, 2, 4) ~= "PNG" then return end
+    return table.concat(out)
+end
+
+do
+    local loader, save = getcustomasset or getsynasset, writefile
+    function Art.Get(name)
+        if Art[name] ~= nil then return Art[name] or nil end
+        Art[name] = false
+        if typeof(loader) ~= "function" or typeof(isfile) ~= "function" or typeof(save) ~= "function" then return nil end
         pcall(function()
-            if typeof(isfolder) == "function" and typeof(makefolder) == "function" and not isfolder("nobulem_assets") then makefolder("nobulem_assets") end
+            local path = "nobulem_assets/backdrop_" .. name .. "_1.png"
+            if not isfile(path) then
+                if not isfolder("nobulem_assets") then makefolder("nobulem_assets") end
+                save(path, Art.Decode(Art.Data[name]))
+            end
+            local id = loader(path)
+            Art[name] = type(id) == "string" and id ~= "" and id or false
         end)
-        if not pcall(save, CHRISTMAS_LOGO_FILE, body) then return end
-        if asset() and onReady then onReady(ChristmasLogoAsset) end
-    end)
-    return nil
+        return Art[name] or nil
+    end
 end
 
 local writefile = not PreviewMode and writefile or nil
@@ -163,9 +175,46 @@ local function L(template, ...)
     return { Template = template, Args = { ... } }
 end
 
+local function Raw(value)
+    return { Raw = tostring(value) }
+end
+
+function Lang.SwapCase(text, upper)
+    if not string.find(text, "[\128-\255]") then return upper and string.upper(text) or string.lower(text) end
+    local ok, result = pcall(function()
+        local out = {}
+        for _, code in utf8.codes(text) do
+            if code < 128 then
+                code = string.byte((upper and string.upper or string.lower)(string.char(code)))
+            elseif upper then
+                if code >= 0xE0 and code <= 0xFE and code ~= 0xF7 or code >= 0x430 and code <= 0x44F then code -= 32
+                elseif code >= 0x450 and code <= 0x45F then code -= 80
+                elseif (code >= 0x100 and code <= 0x12F or code >= 0x132 and code <= 0x137 or code >= 0x14A and code <= 0x177 or code >= 0x1EA0 and code <= 0x1EFF or code >= 0x490 and code <= 0x491) and code % 2 == 1 then code -= 1
+                elseif (code >= 0x139 and code <= 0x148 or code >= 0x179 and code <= 0x17E) and code % 2 == 0 then code -= 1
+                elseif code == 0x1A1 or code == 0x1B0 then code -= 1 end
+            else
+                if code >= 0xC0 and code <= 0xDE and code ~= 0xD7 or code >= 0x410 and code <= 0x42F then code += 32
+                elseif code >= 0x400 and code <= 0x40F then code += 80
+                elseif code == 0x130 then code = 105
+                elseif (code >= 0x100 and code <= 0x12F or code >= 0x132 and code <= 0x137 or code >= 0x14A and code <= 0x177 or code >= 0x1EA0 and code <= 0x1EFF or code >= 0x490 and code <= 0x491) and code % 2 == 0 then code += 1
+                elseif (code >= 0x139 and code <= 0x148 or code >= 0x179 and code <= 0x17E) and code % 2 == 1 then code += 1
+                elseif code == 0x1A0 or code == 0x1AF then code += 1 end
+            end
+            table.insert(out, utf8.char(code))
+        end
+        return table.concat(out)
+    end)
+    return ok and result or text
+end
+
+function Lang.Case(text)
+    return Lang.Lower and Lang.SwapCase(text, false) or text
+end
+
 function Lang.Render(value)
-    if type(value) ~= "table" then return tostring(value) end
-    local template = Lang.Auto and Lang.Words[value.Template] or value.Template
+    if type(value) ~= "table" then return Lang.Case(tostring(value)) end
+    if value.Raw then return value.Raw end
+    local template = Lang.Case(Lang.Auto and Lang.Words[value.Template] or value.Template)
     return (string.gsub(template, "{(%d+)}", function(index)
         local argument = value.Args[tonumber(index) + 1]
         return argument ~= nil and Lang.Render(argument) or ""
@@ -256,6 +305,9 @@ function Lang.Configure(code, auto)
 end
 
 do
+    local look = Lang.Decode(ReadText(config.Folder .. "/look.json"))
+    Lang.Lower = not look or look.Casing == nil or look.Casing == "Lower Case"
+    if PreviewMode and LoaderConfig.PreviewCasing then Lang.Lower = LoaderConfig.PreviewCasing == "Lower Case" end
     local saved = Lang.Decode(ReadText(Lang.File))
     Lang.Code = saved and Lang.Known(saved.Language) and saved.Language or Lang.Detect()
     Lang.Auto = not saved or saved.Auto ~= false
@@ -559,39 +611,25 @@ local FONT_FAMILY = "rbxasset://fonts/families/BuilderSans.json"
 local FONT_BOOST = 1
 
 local Theme = {
-    Background = RGB(16, 16, 18),
-    Tab = RGB(12, 11, 14),
-    Outline = RGB(44, 42, 52),
-    Inline = RGB(24, 24, 29),
-    Text = RGB(234, 232, 244),
-    InactiveText = RGB(118, 114, 134),
-    Accent = RGB(159, 109, 255),
-    Element = RGB(24, 23, 31),
-    Gradient = RGB(166, 164, 175),
-    Shadow = RGB(0, 0, 0),
-    HoveredElement = RGB(38, 36, 48),
+    Background = RGB(23, 23, 23),
+    Tab = RGB(20, 20, 20),
+    Outline = RGB(46, 46, 46),
+    Inline = RGB(28, 28, 28),
+    Text = RGB(240, 240, 240),
+    InactiveText = RGB(150, 150, 150),
+    Accent = RGB(247, 145, 209),
+    Element = RGB(37, 37, 37),
+    Gradient = RGB(255, 255, 255),
+    HoveredElement = RGB(50, 50, 50),
     Success = RGB(112, 205, 132),
-    Error = RGB(235, 104, 104),
-    Warning = RGB(236, 190, 92),
+    Error = RGB(255, 92, 92),
+    Warning = RGB(245, 184, 76),
 }
-
-if IsChristmas then
-    Theme.Background = RGB(13, 13, 14)
-    Theme.Tab = RGB(9, 9, 10)
-    Theme.Outline = RGB(40, 40, 44)
-    Theme.Inline = RGB(21, 21, 23)
-    Theme.Text = RGB(238, 238, 242)
-    Theme.InactiveText = RGB(122, 122, 130)
-    Theme.Accent = RGB(255, 46, 151)
-    Theme.Element = RGB(22, 22, 24)
-    Theme.Gradient = RGB(170, 170, 176)
-    Theme.HoveredElement = RGB(40, 40, 44)
-end
 
 local M = {
     Pad = 10, Gap = 6, SectionGap = 10,
-    Radius = 3, CardRadius = 4, PillRadius = 5, FloatRadius = 6, WindowRadius = 6,
-    TopBarH = 44, Row = 16, HeaderH = 24, InputH = 26, ButtonH = 28,
+    Radius = 4, CardRadius = 5, PillRadius = 5, FloatRadius = 6, WindowRadius = 8,
+    TopBarH = 44, Row = 16, HeaderH = 30, InputH = 26, ButtonH = 28,
 }
 
 local COLUMN_W = IsPhone and 232 or 276
@@ -649,6 +687,8 @@ local function New(className, props, parent)
             instance.FontFace = FontOf(value)
         elseif (key == "Text" or key == "PlaceholderText") and type(value) == "table" then
             Lang.Put(instance, value, key)
+        elseif key == "Text" and className == "TextLabel" then
+            instance.Text = Lang.Case(value)
         else
             instance[key] = value
         end
@@ -701,15 +741,17 @@ end
 
 local ShadowsAvailable = not IsPhone and pcall(function() Instance.new("UIShadow"):Destroy() end)
 
-local function AddShadow(instance)
+local function AddGlow(instance)
     if not ShadowsAvailable then return end
     pcall(function()
-        local shadow = Instance.new("UIShadow")
-        shadow.BlurRadius = UDim.new(0, 10)
-        shadow.Spread = Offset(0, 0)
-        shadow.Transparency = 0.3
-        shadow.Color = Theme.Shadow
-        shadow.Parent = instance
+        for _, style in { { 34, 4, 0.38 }, { 12, 0, 0.5 } } do
+            local shadow = Instance.new("UIShadow")
+            shadow.BlurRadius = UDim.new(0, style[1])
+            shadow.Spread = Offset(style[2], style[2])
+            shadow.Transparency = style[3]
+            shadow.Color = Theme.Accent
+            shadow.Parent = instance
+        end
     end)
 end
 
@@ -916,7 +958,7 @@ end
 local NotifyGui, NotifyArea = nil, nil
 local NotifyStack = {}
 local NotifyMaxW = 560
-local NotifyColors = { success = Theme.Success, error = Theme.Error, info = Theme.Accent, warning = Theme.Warning }
+local NotifyColors = { success = Theme.Success, error = Theme.Error, info = RGB(113, 159, 226), warning = Theme.Warning }
 local NotifyIcons = { success = "check", error = "alert", info = "info", warning = "alert" }
 
 local function EnsureNotifyGui()
@@ -1020,13 +1062,13 @@ local function CopyText(value, message)
         Notify(message, "success", 4)
         return true
     end
-    Notify(L("Your executor can't copy. Here it is: {0}", value), "info", 12)
+    Notify(L("Your executor can't copy. Here it is: {0}", Raw(value)), "info", 12)
     return false
 end
 
 local function CopyCheckout()
     local message = L("Checkout link copied. Paste it in your browser.")
-    return CopyText(config.BuyUrl, Sale and L("{0} {1}", message, Sale.Code .. " = " .. Sale.Label) or message)
+    return CopyText(config.BuyUrl, Sale and L("{0} {1}", message, Raw(Sale.Code .. " = " .. Sale.Label)) or message)
 end
 
 local function CopyRobux()
@@ -1104,7 +1146,7 @@ local function Button(parent, opts)
     local stroke = button:FindFirstChildOfClass("UIStroke")
     RegisterControl(button)
     local label = New("TextLabel", {
-        TextColor3 = solid and Color3.new(1, 1, 1) or (primary and Theme.Accent or Theme.Text),
+        TextColor3 = solid and Theme.Background or (primary and Theme.Accent or Theme.Text),
         Text = opts.Text or "",
         TextSize = 13,
         Weight = solid and Enum.FontWeight.Bold or nil,
@@ -1200,28 +1242,30 @@ local SectionCount = 0
 local function Section(column, name, icon, tint)
     SectionCount += 1
     local root = New("Frame", {
+        Bg = "Inline",
+        BackgroundTransparency = IsPhone and 0 or 0.18,
         AutomaticSize = Enum.AutomaticSize.Y,
         Size = Dim2(1, 0, 0, 0),
         LayoutOrder = SectionCount,
-    }, column)
-    local header = New("Frame", { Size = Dim2(1, 0, 0, M.HeaderH - 8) }, root)
-    MakeIcon(header, icon, 16, tint or Theme.InactiveText, Theme.Tab)
-    local nameLabel = Text(header, { Text = name, X = 27, Fg = "InactiveText", Right = 60, Truncate = Enum.TextTruncate.AtEnd })
-    if tint then nameLabel.TextColor3 = tint end
-    local aside = Text(header, { Text = "", Fg = "InactiveText", TextSize = 11, Align = Enum.TextXAlignment.Right })
-    local card = New("Frame", {
-        Bg = "Inline",
-        AutomaticSize = Enum.AutomaticSize.Y,
-        Position = Offset(1, M.HeaderH + 1),
-        Size = Dim2(1, -2, 0, 0),
         Radius = M.CardRadius,
-        Border = tint or "Outline",
+        Border = tint and Theme.Outline:Lerp(tint, 0.6) or "Outline",
+    }, column)
+    local header = New("Frame", { Size = Dim2(1, 0, 0, M.HeaderH) }, root)
+    MakeIcon(header, icon, 14, tint or Theme.InactiveText, Theme.Inline, { Position = Offset(M.Pad, 8) })
+    local nameLabel = Text(header, { Text = name, TextSize = 13, Weight = Enum.FontWeight.Bold, X = M.Pad + 22, RowH = M.HeaderH, Right = 60, Truncate = Enum.TextTruncate.AtEnd })
+    if tint then nameLabel.TextColor3 = tint end
+    local aside = Text(header, { Text = "", Fg = "InactiveText", TextSize = 11, RowH = M.HeaderH, Right = M.Pad, Align = Enum.TextXAlignment.Right })
+    New("Frame", { Bg = "Outline", Position = Offset(0, M.HeaderH), Size = Dim2(1, 0, 0, 1) }, root)
+    local card = New("Frame", {
+        AutomaticSize = Enum.AutomaticSize.Y,
+        Position = Offset(0, M.HeaderH + 1),
+        Size = Dim2(1, 0, 0, 0),
     }, root)
     New("UIPadding", {
         PaddingTop = UDim.new(0, 9),
-        PaddingBottom = UDim.new(0, 9),
-        PaddingLeft = UDim.new(0, M.Pad - 1),
-        PaddingRight = UDim.new(0, M.Pad - 1),
+        PaddingBottom = UDim.new(0, 10),
+        PaddingLeft = UDim.new(0, M.Pad),
+        PaddingRight = UDim.new(0, M.Pad),
     }, card)
     New("UIListLayout", { Padding = UDim.new(0, M.Gap), SortOrder = Enum.SortOrder.LayoutOrder }, card)
     local section = { Root = root, Card = card, Aside = aside, Count = 0 }
@@ -1240,7 +1284,7 @@ end
 
 local function CheckRow(section, text)
     local row = Row(section.Card, section.Order())
-    MakeIcon(row, "tick", 12, Theme.Success, Theme.Inline, { Position = Offset(0, 2) })
+    MakeIcon(row, "tick", 12, Theme.Accent, Theme.Inline, { Position = Offset(0, 2) })
     Text(row, { Text = text, X = 20, TextSize = 12, Truncate = Enum.TextTruncate.AtEnd })
 end
 
@@ -1303,7 +1347,7 @@ local function StartScript(key, sdk, result)
             ClearKeyGlobals()
             getgenv().NobulemKeyInfo = nil
             State.accepted = false
-            OpenWindow({ Prefill = key, Status = { "error", L("The script failed to start ({0}). Press Unlock to try again.", tostring(err)) } })
+            OpenWindow({ Prefill = key, Status = { "error", L("The script failed to start ({0}). Press Unlock to try again.", Raw(err)) } })
         end
     end
     if Window then
@@ -1341,7 +1385,13 @@ function OpenWindow(opts)
         Radius = M.WindowRadius,
         Border = "Outline",
     }, holder)
-    AddShadow(root)
+    AddGlow(root)
+    do
+        local glow = Art.Get("glow")
+        if glow then
+            New("ImageLabel", { Name = "CornerGlow", Image = glow, Size = Offset(330, 230), Radius = M.WindowRadius, ImageColor3 = Theme.Accent, ImageTransparency = 0.52, ZIndex = 0 }, root)
+        end
+    end
 
     local fit, moved, opening, closing = 1, false, true, false
     local Relayout
@@ -1373,15 +1423,11 @@ function OpenWindow(opts)
     end))
 
     local header = New("Frame", { Size = Dim2(1, 0, 0, M.TopBarH) }, root)
-    local logoImage = New("ImageLabel", {
+    New("ImageLabel", {
         Image = config.Logo,
         Position = Offset(M.Pad + 2, floor((M.TopBarH - 26) / 2)),
         Size = Offset(26, 26),
     }, header)
-    local christmasLogo = LoadChristmasLogo(function(asset)
-        if logoImage.Parent then logoImage.Image = asset end
-    end)
-    if christmasLogo then logoImage.Image = christmasLogo end
     local titleX = M.Pad + 2 + 26 + 8
     local title = Text(header, { Text = config.Title, TextSize = 16, Weight = Enum.FontWeight.Bold, X = titleX, RowH = M.TopBarH, W = 120 })
     Track(title:GetPropertyChangedSignal("TextBounds"):Connect(function()
@@ -1409,7 +1455,7 @@ function OpenWindow(opts)
         closeIcon.Set(Theme.InactiveText, nil)
     end)
 
-    Text(header, {
+    local gameLabel = Text(header, {
         Text = GameName,
         Fg = "InactiveText",
         TextSize = 12,
@@ -1422,12 +1468,9 @@ function OpenWindow(opts)
 
     New("Frame", { Bg = "Outline", Position = Offset(0, M.TopBarH), Size = Dim2(1, 0, 0, 1) }, root)
     local content = New("Frame", {
-        Bg = "Tab",
         Position = Offset(0, M.TopBarH + 1),
         Size = Dim2(1, 0, 1, -(M.TopBarH + 1)),
-        Radius = M.WindowRadius,
     }, root)
-    New("Frame", { Name = "CornerPatch", Bg = "Tab", Size = Dim2(1, 0, 0, 12) }, content)
 
     do
         local rowH, shown = IsPhone and 30 or 24, IsPhone and 6 or 8
@@ -1443,6 +1486,13 @@ function OpenWindow(opts)
         RegisterControl(pill)
         MakeIcon(pill, "globe", 12, Theme.InactiveText, Theme.Inline, { Position = Offset(7, 7) })
         local pillLabel = Text(pill, { Text = Lang.Code, TextSize = 11, X = 24, RowH = closeSize - 1, Right = 4, Truncate = Enum.TextTruncate.AtEnd })
+        local function FitLanguage()
+            local width = math.ceil(pillLabel.TextBounds.X) + 34
+            pill.Size = Offset(width, closeSize)
+            gameLabel.Size = Dim2(1, -(titleX + 140) - (M.Pad + closeSize + M.Gap + width + 10), 0, M.TopBarH)
+        end
+        Track(pillLabel:GetPropertyChangedSignal("TextBounds"):Connect(FitLanguage))
+        FitLanguage()
         pill.MouseEnter:Connect(function() Tween(pill, Fast, { BackgroundColor3 = Theme.HoveredElement }) end)
         pill.MouseLeave:Connect(function() Tween(pill, Fast, { BackgroundColor3 = Theme.Inline }) end)
 
@@ -1779,14 +1829,14 @@ function OpenWindow(opts)
         }, priceRow)
         RegisterControl(codePill)
         Text(codePill, {
-            Text = Sale.Code .. " " .. Sale.Label,
+            Text = L("{0}", Raw(Sale.Code .. " " .. Sale.Label)),
             Fg = "Accent",
             TextSize = 12,
             Weight = Enum.FontWeight.Bold,
             RowH = 22,
             Align = Enum.TextXAlignment.Center,
         })
-        codePill.Activated:Connect(function() CopyText(Sale.Code, L("Code {0} copied. Enter it at checkout.", Sale.Code)) end)
+        codePill.Activated:Connect(function() CopyText(Sale.Code, L("Code {0} copied. Enter it at checkout.", Raw(Sale.Code))) end)
     end
     local months = MonthsToMatch()
     if months and months >= 2 then
@@ -2180,93 +2230,35 @@ function OpenWindow(opts)
     UpdateCounter()
     if opts.Status then SetStatus(opts.Status[1], opts.Status[2]) end
 
-    if IsChristmas and not IsPhone then
-        local snow = New("Frame", { Name = "Snow", Size = Dim2(1, 0, 1, 0), ClipsDescendants = true, ZIndex = 0 }, content)
-        snow:SetAttribute("NoFade", true)
-        local rng = Random.new()
-        local flakes = {}
-        for _ = 1, 28 do
-            local size = rng:NextInteger(2, 5)
-            local frame = New("Frame", { Size = Offset(size, size), Radius = FULL }, snow)
-            frame.BackgroundColor3 = Color3.new(1, 1, 1)
-            frame.BackgroundTransparency = 1
-            table.insert(flakes, {
-                Frame = frame, X = rng:NextNumber(), Y = rng:NextNumber(-20, WINDOW_H),
-                Speed = 14 + size * 7 + rng:NextNumber(0, 10), Sway = rng:NextNumber(4, 14), Rate = rng:NextNumber(0.6, 1.6),
-                Phase = rng:NextNumber(0, math.pi * 2), Base = 0.25 + (5 - size) * 0.1 + rng:NextNumber(0, 0.15),
+    local gemImage = not IsPhone and Art.Get("gem")
+    if gemImage then
+        local layer = New("Frame", { Name = "Diamonds", Position = Offset(1, 1), Size = Dim2(1, -2, 1, -2), ClipsDescendants = true, ZIndex = 0 }, content)
+        layer:SetAttribute("NoFade", true)
+        local h, s, v = Theme.Accent:ToHSV()
+        local tint = Theme.Tab:Lerp(Color3.fromHSV(h, math.min(1, s * 1.95), v * 0.62), 0.95)
+        local rng, gems = Random.new(), {}
+        for index = 1, 12 do
+            local size = rng:NextInteger(24, 42)
+            table.insert(gems, {
+                Frame = New("ImageLabel", { Image = gemImage, ImageColor3 = tint, ImageTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Size = Offset(size, size) }, layer),
+                X = (index - 0.5 + rng:NextNumber(-0.4, 0.4)) / 12, Y = (index * 0.618) % 1, Size = size, Speed = 10 + size * 0.45,
+                Sway = rng:NextNumber(4, 12), Rate = rng:NextNumber(0.35, 0.8), Phase = rng:NextNumber(0, math.pi * 2),
+                Tilt = rng:NextNumber(14, 28), Base = rng:NextNumber(0, 0.25),
             })
         end
         local alpha = 0
         Track(RunService.RenderStepped:Connect(function(dt)
             alpha = math.clamp(alpha + (closing and -dt * 8 or dt * 4), 0, 1)
-            local area = snow.AbsoluteSize
-            if area.X <= 0 then return end
-            local height = area.Y / (holder:FindFirstChildOfClass("UIScale") and holder:FindFirstChildOfClass("UIScale").Scale or 1)
-            local width = area.X / (area.Y / height)
-            for _, flake in flakes do
-                flake.Y += flake.Speed * dt
-                flake.Phase += flake.Rate * dt
-                if flake.Y > height + 6 then
-                    flake.Y = -6
-                    flake.X = rng:NextNumber()
-                end
-                flake.Frame.Position = Offset(round(flake.X * width + math.sin(flake.Phase) * flake.Sway), round(flake.Y))
-                flake.Frame.BackgroundTransparency = 1 - (1 - flake.Base) * alpha
-            end
-        end))
-
-        local decor = New("Frame", { Name = "Decor", Size = Dim2(1, 0, 1, 0), ZIndex = 2 }, holder)
-        local drifts = {}
-        for index, side in { { X = 0, Offset = 12, Bumps = { 7, 15, 20, 14, 17, 9, 4 } }, { X = 1, Offset = -146, Bumps = { 4, 10, 16, 13, 21, 15, 7 } } } do
-            local clip = New("Frame", { Position = Dim2(side.X, side.Offset, 0, -22), Size = Offset(134, 23), ClipsDescendants = true }, decor)
-            local drift = New("Frame", { Position = Offset(0, 23), Size = Dim2(1, 0, 1, 0) }, clip)
-            for layer, color in { RGB(255, 255, 255), RGB(198, 212, 236) } do
-                for bump, height in side.Bumps do
-                    local lift = layer == 1 and height or height * 0.4
-                    New("Frame", {
-                        BackgroundColor3 = color, BackgroundTransparency = 0, AnchorPoint = Vector2.new(0.5, 0), Radius = FULL, ZIndex = layer,
-                        Position = Offset(19 + (bump - 1) * 16, round(23 - lift)), Size = Offset(38, 38),
-                    }, drift)
-                end
-            end
-            drifts[index] = drift
-        end
-        local unit, sag, wire = 96, 11, RGB(74, 74, 82)
-        local colors = { RGB(240, 70, 78), RGB(56, 186, 122), RGB(255, 201, 71), RGB(84, 148, 255) }
-        local lights = New("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = Dim2(0.5, 0, 1, 0), Size = Dim2(1, -8, 0, 26), ClipsDescendants = true }, decor)
-        local bulbs = {}
-        local function Drop(t) return 1 + 4 * sag * t * (1 - t) end
-        local count = math.ceil((WINDOW_W - 8) / unit)
-        for index = 1, count do
-            local strand = New("Frame", { Position = Offset(round((WINDOW_W - 8 - count * unit) / 2) + (index - 1) * unit, 0), Size = Offset(unit, 26) }, lights)
-            for segment = 1, 6 do
-                local from, to = (segment - 1) / 6, segment / 6
-                local rise, run = Drop(to) - Drop(from), unit / 6
-                New("Frame", {
-                    BackgroundColor3 = wire, BackgroundTransparency = 0, AnchorPoint = Vector2.new(0.5, 0.5), Rotation = math.deg(math.atan2(rise, run)),
-                    Position = Offset((from + to) / 2 * unit, (Drop(from) + Drop(to)) / 2), Size = Offset(math.sqrt(rise * rise + run * run) + 0.6, 1),
-                }, strand)
-            end
-            for slot = 1, 3 do
-                local t = (slot - 0.5) / 3
-                local x, y = round(t * unit), round(Drop(t))
-                local color = colors[((index - 1) * 3 + slot - 1) % #colors + 1]
-                New("Frame", { BackgroundColor3 = wire, BackgroundTransparency = 0, Position = Offset(x - 2, y), Size = Offset(4, 3), ZIndex = 2 }, strand)
-                local bulb = New("Frame", { BackgroundColor3 = color, BackgroundTransparency = 0, Position = Offset(x - 3, y + 2), Size = Offset(6, 9), Radius = FULL, ZIndex = 3 }, strand)
-                table.insert(bulbs, { Frame = bulb, Color = color, Dim = color:Lerp(Color3.new(0, 0, 0), 0.68), Phase = (index * 3 + slot) * 1.9 })
-            end
-        end
-        local clock, due, settled = 0, 0, 0
-        Track(RunService.RenderStepped:Connect(function(dt)
-            clock += dt
-            if settled < 1 then
-                settled = math.min(settled + dt / 12, 1)
-                for _, drift in drifts do drift.Position = Offset(0, round(23 * (1 - settled) ^ 2)) end
-            end
-            if clock < due then return end
-            due = clock + 0.08
-            for _, bulb in bulbs do
-                bulb.Frame.BackgroundColor3 = bulb.Dim:Lerp(bulb.Color, math.clamp(0.62 + math.sin(clock * 2.1 + bulb.Phase) * 0.6, 0, 1))
+            local area = layer.AbsoluteSize
+            if area.X <= 0 or area.Y <= 0 then return end
+            for _, gem in gems do
+                gem.Phase += gem.Rate * dt
+                gem.Y += gem.Speed / area.Y * dt
+                local margin = gem.Size / area.Y
+                if gem.Y > 1 + margin then gem.Y = -margin end
+                gem.Frame.Position = UDim2.fromScale(gem.X + math.sin(gem.Phase) * gem.Sway / area.X, gem.Y)
+                gem.Frame.Rotation = math.sin(gem.Phase * 0.8 + gem.Tilt) * gem.Tilt
+                gem.Frame.ImageTransparency = 1 - (1 - gem.Base) * alpha
             end
         end))
     end
