@@ -1581,7 +1581,15 @@ end
 local function addSlot(item, frame, width, height, gap)
 	local slot = { Frame = frame, Width = width, Height = height, Gap = #item.Slots == 0 and 0 or gap }
 	frame.AnchorPoint = Vec2(1, 0)
-	table.insert(item.Slots, slot)
+	local last = item.Slots[#item.Slots]
+	if last and last.TagGap then
+		slot.Gap = #item.Slots == 1 and 0 or gap
+		last.TagGap = 6
+		last.Gap = last.Width > 0 and 6 or 0
+		table.insert(item.Slots, #item.Slots, slot)
+	else
+		table.insert(item.Slots, slot)
+	end
 	layoutSlots(item)
 	return slot
 end
@@ -1634,8 +1642,8 @@ local function attachColor(section, item, options)
 		Size = Offset(Metrics.Swatch - 2, Metrics.Swatch - 2), Radius = 3, BackgroundTransparency = 0,
 		BackgroundColor3 = color.Value, Border = "Outline",
 	}, item.Frame)
-	addSlot(item, swatch, Metrics.Swatch, Metrics.Swatch, Metrics.Gap + 2)
-	item.Slots[#item.Slots].Swatch, item.Flat = true, win.Flat
+	local slot = addSlot(item, swatch, Metrics.Swatch, Metrics.Swatch, Metrics.Gap + 2)
+	slot.Swatch, item.Flat = true, win.Flat
 	item.Relayout = function() layoutSlots(item) end
 	layoutSlots(item)
 	color.Swatch = swatch
@@ -1688,6 +1696,39 @@ local function register(section, object, options, item)
 	win.Flags[flag] = object
 	object.Flag = flag
 	return flag
+end
+
+function Section:_riskyTag(item, text, name)
+	local win = self.Window
+	local function red() return win.Style and win.Style.Risky or Current.Risky or RISKY end
+	local pill = new("Frame", { Name = "RiskyTag", Bg = function() return Current.Element:Lerp(red(), 0.14) end, Size = Offset(34, 14), Radius = Metrics.Radius, Border = function() return Current.Outline:Lerp(red(), 0.45) end }, item.Frame)
+	local caption = label(pill, { Text = "Risky", TextSize = 10, RowH = 14, W = 200, X = 6, Fg = red })
+	local probe = label(item.Frame, { Text = name, W = 2000 })
+	probe.TextTransparency = 1
+	probe.Visible = false
+	local slot = addSlot(item, pill, 36, 16, 6)
+	slot.TagGap = slot.Gap
+	local function fit()
+		local scale = pill.AbsoluteSize.Y / 14
+		if scale <= 0 or item.Frame.AbsoluteSize.X <= 0 then return end
+		local width = math.ceil(caption.TextBounds.X) + 14
+		local used = (item.CheckRight and Metrics.Check + 8 or 0) + (item.Indent or 0) + Metrics.Gap
+		for _, other in item.Slots do
+			if other ~= slot then used += other.Gap + other.Width end
+		end
+		local shown = item.Frame.AbsoluteSize.X / scale - used >= probe.TextBounds.X + width + slot.TagGap
+		local wanted = shown and width or 0
+		if pill.Visible == shown and slot.Width == wanted then return end
+		pill.Visible = shown
+		pill.Size = Offset(math.max(width - 2, 1), 14)
+		slot.Width, slot.Gap = wanted, shown and slot.TagGap or 0
+		layoutSlots(item)
+	end
+	probe.Visible = true
+	for inst, prop in { [item.Frame] = "AbsoluteSize", [probe] = "TextBounds", [caption] = "TextBounds", [text] = "AbsoluteSize" } do
+		inst:GetPropertyChangedSignal(prop):Connect(fit)
+	end
+	fit()
 end
 
 function Section:Toggle(options)
@@ -1759,20 +1800,31 @@ function Section:Toggle(options)
 		hovering = false
 		refresh(text); refresh(box)
 	end)
-	hit.MouseButton1Click:Connect(function() toggle:Set(not toggle.Value) end)
+	local warned = false
+	function toggle.WarnRisky()
+		if not options.Risky or warned or not toggle.Value then return end
+		warned = true
+		win:Notify({ Text = ('"%s" is risky and can get you banned. Use an alt account.'):format(name == "Enabled" and self.Name or tostring(name)), Type = "warning", Duration = 8 })
+	end
+	local function userSet(value)
+		toggle:Set(value)
+		toggle.WarnRisky()
+	end
+	hit.MouseButton1Click:Connect(function() userSet(not toggle.Value) end)
 
 	local hotkeyName = options.KeybindName or (name == "Enabled" and self.Name) or name
 	options.KeybindName = hotkeyName
 	toggle.Keybind, toggle.Color = addInlineControls(self, item, options, hotkeyName)
 	if toggle.Keybind then
 		toggle.Keybind.OnPress = function()
-			if toggle.Keybind.Mode == "Hold" then toggle:Set(true) else toggle:Set(not toggle.Value) end
+			if toggle.Keybind.Mode == "Hold" then userSet(true) else userSet(not toggle.Value) end
 		end
 		toggle.Keybind.OnRelease = function()
 			if toggle.Keybind.Mode == "Hold" then toggle:Set(false) end
 		end
 		toggle.Keybind.OnKeyChanged = syncHotkey
 	end
+	if options.Risky then self:_riskyTag(item, text, name) end
 	render(false)
 	syncHotkey()
 	local flag = register(self, toggle, options, item)
@@ -8605,6 +8657,7 @@ function Blossom.Obsidian(defaults)
 			local current = mode()
 			if toggle and picker.SyncToggleState then
 				if current == "Hold" then toggle:SetValue(true) else toggle:SetValue(not toggle.Value) end
+				if toggle.WarnRisky then toggle.WarnRisky() end
 				picker.Toggled = toggle.Value
 			elseif current == "Toggle" then
 				picker.Toggled = not picker.Toggled
