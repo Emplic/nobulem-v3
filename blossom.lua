@@ -1162,6 +1162,8 @@ local Icons = {
 	},
 	search = { { "r", 2, 2, 9, 9, FULL, 0, 1.7 }, { "f", 9.6, 11.2, 5.6, 2, FULL, 45 } },
 	user = { { "f", 5, 1, 6, 6, FULL }, { "f", 2.5, 8.5, 11, 6.5, 3 } },
+	fpsmeter = { { "r", 3, 3, 10, 7, 1, 0, 1 }, { "f", 7, 11, 2, 1 }, { "f", 5, 12, 6, 1 } },
+	pingbars = { { "f", 2, 10, 2, 3 }, { "f", 5, 8, 2, 5 }, { "f", 8, 5, 2, 8 }, { "f", 11, 2, 2, 11 } },
 	keyboard = {
 		{ "r", 1, 3, 14, 10, 2, 0, 1 },
 		{ "f", 4, 6, 1, 1 }, { "f", 6, 6, 1, 1 }, { "f", 9, 6, 1, 1 }, { "f", 11, 6, 1, 1 },
@@ -5039,26 +5041,27 @@ end
 
 function Window:_buildWatermark(options)
 	local player = Players.LocalPlayer
-	local height = 30
-	local frame = new("Frame", { Size = Offset(298, height), Radius = Metrics.FloatRadius, Border = "Outline", Active = true }, self.Screen)
-	addSoftTint(frame)
-	self:_trackLogo(makeIcon(frame, self.Logo or "logo", 18, self.LogoColor, "Background", { Position = Offset(10, 6) }))
-	local function text(value, weight, raw, color)
-		return label(frame, { Raw = raw or true, Text = value, TextSize = 12, Weight = weight, Y = -1, RowH = height, W = 10, Fg = color })
+	local frame = new("Frame", { Bg = "Background", Size = Offset(298, 28), Radius = Metrics.FloatRadius, Border = "Outline", Active = true }, self.Screen)
+	self:_trackLogo(makeIcon(frame, self.Logo or "logo", 16, self.LogoColor, "Background", { Position = Offset(8, 6) }))
+	local function text(value, size, weight, raw)
+		return label(frame, { Raw = raw or true, Text = value, TextSize = size, Weight = weight, RowH = 28, W = 10 })
 	end
-	local function divider()
-		return new("Frame", { Bg = "InactiveText", BackgroundTransparency = 0.6, Size = Offset(1, 12) }, frame)
+	local function sep()
+		return new("Frame", { Bg = "Outline", Position = Offset(0, 7), Size = Offset(1, 14) }, frame)
 	end
-	local first = { text(options.Script or "blossom.lua", Enum.FontWeight.Bold) }
-	local user = { text(player.DisplayName, Enum.FontWeight.SemiBold, "name"), divider(), Icon = makeIcon(frame, "user", 13, "Text", "Background") }
-	local rate = { text("", Enum.FontWeight.Medium, true, "Accent"), divider(), Slot = 0 }
-	local delay = { text("", Enum.FontWeight.Medium, true, "Accent"), divider(), Slot = 0 }
+	local first, firstSep = text(options.Script or "blossom.lua", 12, Enum.FontWeight.Medium), sep()
+	local userIcon = makeIcon(frame, "user", 13, "Text", "Background")
+	local third = text(("%s (@%s)"):format(player.DisplayName, player.Name), 11, Enum.FontWeight.SemiBold, "name")
+	local function stat(icon)
+		return { text("", 12, Enum.FontWeight.Medium), sep(), Icon = makeIcon(frame, icon, 16, "Accent", "Background"), Slot = 0 }
+	end
+	local rate, delay = stat("fpsmeter"), stat("pingbars")
 	local blocks = {}
 	local layout
 	local function block(index)
 		local entry = blocks[index]
 		if entry then return entry end
-		entry = { text("", Enum.FontWeight.Medium, true, "InactiveText"), divider() }
+		entry = { text("", 12, index == 1 and Enum.FontWeight.SemiBold or Enum.FontWeight.Medium), sep() }
 		entry[1]:GetPropertyChangedSignal("TextBounds"):Connect(function() layout() end)
 		blocks[index] = entry
 		return entry
@@ -5078,40 +5081,44 @@ function Window:_buildWatermark(options)
 		layout()
 	end
 	function layout()
-		local x = 36
-		local entries = { first }
+		local x = 31
+		local entries = { { first, firstSep } }
 		for _, entry in blocks do
 			if entry[1].Visible then table.insert(entries, entry) end
 		end
-		table.insert(entries, user)
-		table.insert(entries, rate)
-		if delay[1].Text ~= "" then table.insert(entries, delay) end
-		delay[2].Visible = delay[1].Text ~= ""
 		for _, entry in entries do
-			if entry[2] then
-				entry[2].Position = Offset(x + 10, 9)
-				x += 21
-			end
-			if entry.Icon then
-				entry.Icon.Root.Position = Offset(x, 8)
-				x += 19
-			end
 			local width = math.ceil(entry[1].TextBounds.X)
-			if entry.Slot then
-				if width > entry.Slot or entry.Slot - width > 4 then entry.Slot = width end
-				width = entry.Slot
-			end
-			entry[1].Size = Offset(width + 1, height)
+			entry[1].Size = Offset(width + 1, 28)
 			entry[1].Position = Offset(x, entry[1].Position.Y.Offset)
-			x += width
+			x += width + 8
+			entry[2].Position = Offset(x, 7)
+			x += 9
 		end
-		local size = Offset(x + 12, height)
+		userIcon.Root.Position = Offset(x, 7)
+		x += 20
+		local width = math.ceil(third.TextBounds.X)
+		third.Size = Offset(width + 1, 28)
+		third.Position = Offset(x, third.Position.Y.Offset)
+		x += width
+		for _, entry in { rate, delay } do
+			local shown = entry[1].Text ~= ""
+			entry[1].Visible, entry[2].Visible, entry.Icon.Root.Visible = shown, shown, shown
+			if not shown then continue end
+			local needed = math.ceil(entry[1].TextBounds.X)
+			if needed > entry.Slot or entry.Slot - needed > 4 then entry.Slot = needed end
+			entry[2].Position = Offset(x + 8, 7)
+			entry.Icon.Root.Position = Offset(x + 16, 6)
+			entry[1].Size = Offset(entry.Slot + 1, 28)
+			entry[1].Position = Offset(x + 37, entry[1].Position.Y.Offset)
+			x += 37 + entry.Slot
+		end
+		local size = Offset(x + Metrics.Pad, 28)
 		if frame.Size == size then return end
 		frame.Size = size
 		self:_placeOverlays()
 	end
-	for _, entry in { first, user, rate, delay } do
-		entry[1]:GetPropertyChangedSignal("TextBounds"):Connect(layout)
+	for _, entry in { first, third, rate[1], delay[1] } do
+		entry:GetPropertyChangedSignal("TextBounds"):Connect(layout)
 	end
 	local item
 	pcall(function() item = game:GetService("Stats").Network.ServerStatsItem["Data Ping"] end)
