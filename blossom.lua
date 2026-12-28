@@ -36,17 +36,22 @@ local FULL = 99
 
 -- Spacing rule: Pad around every surface, Gap between stacked items. Sizes are even so centring stays on whole pixels.
 local Metrics = {
-	Pad = 10, Gap = 6, SectionGap = 10,
-	Radius = 3, SmallRadius = 2, CardRadius = 4, PillRadius = 5, PopupRadius = 5, FloatRadius = 6, WindowRadius = 6,
+	Pad = 10, Gap = 8, SectionGap = 10,
+	Radius = 4, SmallRadius = 2, CardRadius = 5, PillRadius = 5, PopupRadius = 6, FloatRadius = 6, WindowRadius = 8,
 	WindowW = 586, WindowH = 466, MinWindowW = 520, MinWindowH = 380, SidebarW = 141, ContentX = 142, ColumnW = 207,
 	TabW = 121, TabH = 28, TabPitch = 32, CategoryToTab = 25, TabToCategory = 25, FirstCategory = 56, SearchH = 28,
-	Row = 16, HeaderH = 24, HeaderDescH = 40,
+	Row = 16, HeaderH = 32, HeaderDescH = 46,
 	DividerH = 9, SliderH = 33, DropdownH = 47, InputH = 26, ButtonH = 28, ListRowH = 24,
-	ToggleW = 28, ToggleH = 16, ToggleKnob = 10, Knob = 11, PickerKnob = 8, TrackH = 9, TrackY = 24, TrackInset = 5,
+	Check = 16, CheckIndent = 25, Knob = 11, PickerKnob = 8, TrackH = 6, TrackY = 25, TrackInset = 0,
 	ChipH = 16, ValueChipH = 17, Swatch = 14, ChipGap = 2,
 }
 
 local Themes = {
+	Nobulem = {
+		Background = RGB(23, 23, 23), Tab = RGB(20, 20, 20), Outline = RGB(46, 46, 46), Inline = RGB(28, 28, 28),
+		Text = RGB(240, 240, 240), InactiveText = RGB(150, 150, 150), Accent = RGB(247, 145, 209), Element = RGB(37, 37, 37),
+		Gradient = RGB(255, 255, 255), Shadow = RGB(0, 0, 0), HoveredElement = RGB(50, 50, 50),
+	},
 	Blossom = {
 		Background = RGB(42, 44, 52), Tab = RGB(48, 50, 58), Outline = RGB(65, 68, 80), Inline = RGB(56, 58, 68),
 		Text = RGB(232, 234, 245), InactiveText = RGB(126, 130, 148), Accent = RGB(113, 159, 226), Element = RGB(54, 57, 68),
@@ -108,7 +113,7 @@ local Themes = {
 		Gradient = RGB(190, 190, 190), Shadow = RGB(0, 0, 0), HoveredElement = RGB(67, 70, 72),
 	},
 }
-local ThemeOrder = { "Christmas", "Blossom", "Afterglow", "Frostbite", "Volt", "Obsidian", "Sakura Drift", "Neon Mirage", "Copper Dust", "Abyss", "Porcelain", "Graphite" }
+local ThemeOrder = { "Nobulem", "Blossom", "Afterglow", "Frostbite", "Volt", "Obsidian", "Sakura Drift", "Neon Mirage", "Copper Dust", "Abyss", "Porcelain", "Graphite", "Christmas" }
 local ThemeKeys = {
 	{ "Background", "Background" }, { "Tab", "Tab" }, { "Outline", "Outline" }, { "Inline", "Inline" },
 	{ "Text", "Text" }, { "Inactive Text", "InactiveText" }, { "Accent", "Accent" }, { "Element", "Element" },
@@ -128,13 +133,7 @@ local Fonts = {
 local FontOrder = { "Inter", "Builder Sans", "Roboto", "Montserrat", "Source Sans Pro", "Ubuntu", "Nunito", "Arimo" }
 local WeightOrder = { "Regular", "Medium", "SemiBold", "Bold" }
 
-local function seasonalTheme()
-	local ok, now = pcall(os.date, "*t")
-	if ok and type(now) == "table" and now.month == 12 then return "Christmas" end
-	return nil
-end
-local SeasonalTheme = seasonalTheme()
-local DefaultTheme = SeasonalTheme or "Obsidian"
+local DefaultTheme = "Nobulem"
 local NOBULEM_LOGO_ID = "138831083704120"
 local CHRISTMAS_LOGO_URL = "https://raw.githubusercontent.com/Emplic/nobulem-v3/main/assets/nobulem-christmas.png"
 local CHRISTMAS_LOGO_FILE = "nobulem_assets/nobulem-christmas-v1.png"
@@ -1312,6 +1311,10 @@ end
 local Window, Tab, Section, Column = {}, {}, {}, {}
 Window.__index, Tab.__index, Section.__index, Column.__index = Window, Tab, Section, Column
 
+local function onAccent(color)
+	return color.R * 0.299 + color.G * 0.587 + color.B * 0.114 > 0.55 and RGB(20, 20, 20) or RGB(255, 255, 255)
+end
+
 local function formatNumber(value, decimals)
 	if decimals and decimals > 0 then return string.format("%." .. decimals .. "f", value) end
 	return tostring(floor(value + 0.5))
@@ -1327,13 +1330,13 @@ local function keyName(key)
 	return short[key.Name] or key.Name
 end
 
-local function makeChip(parent, text, anchorRight, outerHeight)
+local function makeChip(parent, text, anchorRight, outerHeight, plain)
 	local height = (outerHeight or Metrics.ChipH) - 2
 	local chip = new("Frame", {
-		Bg = "Element", Radius = Metrics.Radius, Border = "Outline", Size = Offset(16, height),
+		Bg = plain and "Inline" or "Element", Radius = Metrics.Radius, Border = plain and "Inline" or "Outline", Size = Offset(16, height),
 		AnchorPoint = anchorRight and Vec2(1, 0) or nil,
 	}, parent)
-	addGradient(chip)
+	if not plain then addGradient(chip) end
 	local caption = label(chip, { Raw = true, Fg = "InactiveText", Text = text, TextSize = 11, X = 4, RowH = height })
 	return chip, caption
 end
@@ -1358,10 +1361,11 @@ end
 local function makeEditable(chip, text, read, write, apply, fit)
 	local height = chip.Size.Y.Offset
 	local hit = new("TextButton", { Size = Dim2(1, 0, 1, 0), ZIndex = 2 }, chip)
-	interactive(chip, "Element", nil, nil, hit)
-	local editing = false
+	interactive(chip, "Inline", "Element", nil, hit)
+	local editing, over = false, false
 	local stroke = chip:FindFirstChildOfClass("UIStroke")
-	bind(stroke, "Color", function() return editing and Current.Accent or Current.Outline end)
+	bind(stroke, "Color", function() return editing and Current.Accent or over and Current.Outline or Current.Inline end)
+	hoverable(chip, function() over = true; refresh(stroke) end, function() over = false; refresh(stroke) end)
 	local box = new("TextBox", {
 		Fg = "Text", TextSize = 11, Visible = false, ZIndex = 3, ClearTextOnFocus = false,
 		Position = Offset(4, capOffset(height, 11)), Size = Dim2(1, -8, 0, height),
@@ -1434,7 +1438,7 @@ function Section:Layout(animated)
 	if any then y -= Metrics.Gap end
 	self.CardH = y + Metrics.Pad
 	self.TotalH = self.HeaderH + self.CardH
-	place(self.Card, "Size", Dim2(1, -2, 0, self.CardH - 2), animated)
+	place(self.Card, "Size", Dim2(1, -2, 0, self.TotalH - 2), animated)
 	if not self.Dragging then place(self.Root, "Size", Dim2(1, 0, 0, self.TotalH), animated) end
 	if self.Column then self.Column:Layout(animated) end
 end
@@ -1511,7 +1515,7 @@ local function attachColor(section, item, options)
 		Callback = options.Callback, Flag = options.Flag,
 	}
 	local swatch = new("TextButton", {
-		Size = Offset(Metrics.Swatch - 2, Metrics.Swatch - 2), Radius = Metrics.Radius, BackgroundTransparency = 0,
+		Size = Offset(Metrics.Swatch - 2, Metrics.Swatch - 2), Radius = 3, BackgroundTransparency = 0,
 		BackgroundColor3 = color.Value, Border = "Outline",
 	}, item.Frame)
 	addSlot(item, swatch, Metrics.Swatch, Metrics.Swatch, Metrics.Gap + 2)
@@ -1587,22 +1591,26 @@ function Section:Toggle(options)
 		end,
 	})
 	item.Label = text
-	local track = new("Frame", {
-		Bg = function() return toggle.Value and Current.Accent or Current.Element end,
-		Size = Offset(Metrics.ToggleW - 2, Metrics.ToggleH - 2), Radius = FULL, Border = "Outline",
+	item.BaseIndent, item.Indent = Metrics.CheckIndent, Metrics.CheckIndent
+	text.Position = Offset(item.Indent, text.Position.Y.Offset)
+	local box = new("Frame", {
+		Bg = function()
+			if toggle.Value then return Current.Accent end
+			return hovering and Current.HoveredElement or Current.Element
+		end,
+		Position = Offset(1, 2), Size = Offset(Metrics.Check - 2, Metrics.Check - 2), Radius = Metrics.Radius,
 	}, item.Frame)
-	addGradient(track)
-	local knob = new("Frame", {
-		Bg = function() return toggle.Value and Current.Text or Current.InactiveText end,
-		Size = Offset(Metrics.ToggleKnob, Metrics.ToggleKnob), Radius = FULL,
-	}, track)
-	addSlot(item, track, Metrics.ToggleW, Metrics.ToggleH, 0)
+	item.Check = box
+	local edge = new("UIStroke", { ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Thickness = 1 }, box)
+	bind(edge, "Color", function() return toggle.Value and Current.Accent or Current.Outline end)
+	local tick = makeIcon(box, pickIcon("check"), 12, function() return onAccent(Current.Accent) end, "Accent", { AnchorPoint = Vec2(0.5, 0.5), Position = Dim2(0.5, 0, 0.5, 0) })
+	layoutSlots(item)
 
 	local function render(animated)
-		local x = toggle.Value and Metrics.ToggleW - 2 - Metrics.ToggleKnob - 2 or 2
-		place(knob, "Position", Offset(x, 2), animated, "Knob")
+		local size = toggle.Value and 12 or 0
+		place(tick.Root, "Size", Offset(size, size), animated, "Knob")
 		local preset = animated and "Fast" or false
-		refresh(track, preset); refresh(knob, preset); refresh(text, preset)
+		refresh(box, preset); refresh(edge, preset); refresh(text, preset)
 	end
 	local function syncHotkey()
 		if toggle.Keybind then win:SetHotkeyActive(toggle.Keybind, toggle.Value) end
@@ -1622,10 +1630,10 @@ function Section:Toggle(options)
 
 	hoverable(hit, function()
 		hovering = true
-		refresh(text)
+		refresh(text); refresh(box)
 	end, function()
 		hovering = false
-		refresh(text)
+		refresh(text); refresh(box)
 	end)
 	hit.MouseButton1Click:Connect(function() toggle:Set(not toggle.Value) end)
 
@@ -1668,7 +1676,7 @@ end
 
 function Section:Divider()
 	local item = self:_item(Metrics.DividerH, "Divider", nil, false)
-	new("Frame", { Bg = "Element", Position = Offset(1, 1), Size = Dim2(1, -2, 1, -2), Radius = FULL, Border = "Outline" }, item.Frame)
+	new("Frame", { Bg = "Outline", Position = Offset(0, floor(Metrics.DividerH / 2)), Size = Dim2(1, 0, 0, 1) }, item.Frame)
 	return item
 end
 
@@ -1723,9 +1731,11 @@ function DependencyBox:_adopt(item)
 			Position = Offset(-floor(Metrics.Pad / 2) - 1, -floor(Metrics.Gap / 2)), Size = Dim2(0, 1, 1, Metrics.Gap),
 		}, item.Frame)
 		if depth > 1 and item.Label then
-			item.Indent = (depth - 1) * Metrics.Gap
+			local shift = (depth - 1) * Metrics.Gap
+			item.Indent = (item.BaseIndent or 0) + shift
+			if item.Check then item.Check.Position = Offset(1 + shift, 2) end
 			item.Label.Position = Offset(item.Indent, item.Label.Position.Y.Offset)
-			if #item.Slots > 0 then layoutSlots(item) else item.Label.Size -= Offset(item.Indent, 0) end
+			if #item.Slots > 0 or item.Check then layoutSlots(item) else item.Label.Size -= Offset(item.Indent, 0) end
 		end
 	end
 end
@@ -1832,9 +1842,9 @@ end
 local function makeTrack(parent)
 	local track = new("Frame", {
 		Bg = "Element", Position = Offset(1, Metrics.TrackY + 1), Size = Dim2(1, -2, 0, Metrics.TrackH - 2),
-		Radius = FULL, Border = "Outline",
+		Radius = FULL,
 	}, parent)
-	addGradient(track)
+	bind(track, "BackgroundColor3", function() return Current.Element:Lerp(Current.Outline, 0.7) end)
 	local fill = new("Frame", { Name = "Fill", Bg = "Accent", Radius = FULL, Size = Dim2(0, 0, 1, 0) }, track)
 	addGradient(fill)
 	local hit = new("TextButton", { Position = Offset(-4, Metrics.Row), Size = Dim2(1, 8, 0, Metrics.Row + 1), ZIndex = 4 }, parent)
@@ -1842,7 +1852,21 @@ local function makeTrack(parent)
 end
 
 local function makeKnob(track)
-	return new("Frame", { Name = "Knob", Bg = "Text", Size = Offset(Metrics.Knob, Metrics.Knob), Radius = FULL, ZIndex = 3 }, track)
+	local size = UserInputService.MouseEnabled and 0 or Metrics.Knob
+	return new("Frame", { Name = "Knob", Bg = "Text", AnchorPoint = Vec2(0.5, 0.5), Size = Offset(size, size), Radius = FULL, ZIndex = 3 }, track)
+end
+
+local function revealKnobs(hit, ...)
+	local knobs, hovering, dragging = { ... }, false, false
+	local function paint()
+		local size = (hovering or dragging or not UserInputService.MouseEnabled) and Metrics.Knob or 0
+		for _, knob in knobs do animate(knob, "Size", Offset(size, size), "Knob") end
+	end
+	hoverable(hit, function() hovering = true; paint() end, function() hovering = false; paint() end)
+	return function(value)
+		dragging = value
+		paint()
+	end
 end
 
 local function knobPixels(alpha, width)
@@ -1851,7 +1875,7 @@ end
 
 -- Pixel positions keep the knob centred exactly: the same overhang above and below the track.
 local function placeKnob(knob, pixels, animated)
-	place(knob, "Position", Offset(pixels - floor(Metrics.Knob / 2), floor((Metrics.TrackH - 2 - Metrics.Knob) / 2)), animated, "Follow")
+	place(knob, "Position", Dim2(0, pixels, 0.5, 0), animated, "Follow")
 end
 
 local function alphaAt(track, point)
@@ -1865,11 +1889,12 @@ function Section:Slider(options)
 	local minimum, maximum = options.Min or 0, options.Max or 100
 	local decimals, suffix = options.Decimals or 0, options.Suffix or ""
 	local slider = { Value = minimum, Item = item, Callback = options.Callback }
-	local chip, chipText = makeChip(item.Frame, "", true, Metrics.ValueChipH)
-	chip.Position = Dim2(1, -1, 0, 0)
+	local chip, chipText = makeChip(item.Frame, "", true, Metrics.ValueChipH, true)
+	chip.Position = Dim2(1, 3, 0, 0)
 	local apply, fit = fitChip(chip, chipText, 24, function(width) caption.Size = Dim2(1, -(width + Metrics.Gap), 0, Metrics.Row) end)
 	local track, fill, hit = makeTrack(item.Frame)
 	local knob = makeKnob(track)
+	local holdKnob = revealKnobs(hit, knob)
 
 	local function render(animated)
 		local alpha = maximum == minimum and 0 or (slider.Value - minimum) / (maximum - minimum)
@@ -1901,7 +1926,8 @@ function Section:Slider(options)
 	hit.InputBegan:Connect(function(input)
 		if not isClick(input) then return end
 		fromMouse(mousePos())
-		beginDrag(fromMouse)
+		holdKnob(true)
+		beginDrag(fromMouse, function() holdKnob(false) end)
 	end)
 
 	table.insert(self.Window.ResizeJobs, function() render(false) end)
@@ -1917,18 +1943,19 @@ function Section:RangeSlider(options)
 	local decimals, suffix = options.Decimals or 0, options.Suffix or ""
 	local default = options.Default or { minimum, maximum }
 	local range = { Value = { default[1], default[2] }, Item = item, Callback = options.Callback }
-	local highChip, highText = makeChip(item.Frame, "", true, Metrics.ValueChipH)
-	local lowChip, lowText = makeChip(item.Frame, "", true, Metrics.ValueChipH)
-	highChip.Position = Dim2(1, -1, 0, 0)
+	local highChip, highText = makeChip(item.Frame, "", true, Metrics.ValueChipH, true)
+	local lowChip, lowText = makeChip(item.Frame, "", true, Metrics.ValueChipH, true)
+	highChip.Position = Dim2(1, 3, 0, 0)
 	local highWidth, lowWidth = 24, 24
 	local function layoutChips()
-		lowChip.Position = Dim2(1, -(highWidth + Metrics.ChipGap + 1), 0, 0)
+		lowChip.Position = Dim2(1, 3 - (highWidth + Metrics.ChipGap), 0, 0)
 		caption.Size = Dim2(1, -(highWidth + lowWidth + Metrics.ChipGap + Metrics.Gap), 0, Metrics.Row)
 	end
 	local applyHigh, fitHigh = fitChip(highChip, highText, 24, function(width) highWidth = width; layoutChips() end)
 	local applyLow, fitLow = fitChip(lowChip, lowText, 24, function(width) lowWidth = width; layoutChips() end)
 	local track, fill, hit = makeTrack(item.Frame)
 	local lowKnob, highKnob = makeKnob(track), makeKnob(track)
+	local holdKnob = revealKnobs(hit, lowKnob, highKnob)
 
 	local function alphaOf(value) return (value - minimum) / (maximum - minimum) end
 
@@ -1983,7 +2010,8 @@ function Section:RangeSlider(options)
 		local value = valueAt(point)
 		active = math.abs(value - range.Value[1]) <= math.abs(value - range.Value[2]) and 1 or 2
 		fromMouse(point)
-		beginDrag(fromMouse)
+		holdKnob(true)
+		beginDrag(fromMouse, function() holdKnob(false) end)
 	end)
 
 	table.insert(self.Window.ResizeJobs, function() render(false) end)
@@ -2009,7 +2037,7 @@ local function buildDropdown(win, parent, options)
 	addGradient(input)
 	local stroke = new("UIStroke", { ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Thickness = 1 }, input)
 	bind(stroke, "Color", function() return dropdown.Open and Current.Accent or Current.Outline end)
-	local value = label(input, { Raw = options.Raw, Split = options.Multi and ", " or nil, Fg = "InactiveText", TextSize = 13, X = 7, RowH = Metrics.InputH - 2, Right = 28, Truncate = Enum.TextTruncate.AtEnd })
+	local value = label(input, { Raw = options.Raw, Split = options.Multi and ", " or nil, Fg = "Text", TextSize = 13, X = 8, RowH = Metrics.InputH - 2, Right = 28, Truncate = Enum.TextTruncate.AtEnd })
 	local arrowColor = function() return dropdown.Open and Current.Accent or Current.InactiveText end
 	local arrow = makeIcon(input, lucideData("chevron-down") and "lucide:chevron-down" or "layout", 14, arrowColor, "Element", { AnchorPoint = Vec2(1, 0), Position = Dim2(1, -5, 0, 5) })
 
@@ -2482,29 +2510,30 @@ function Tab:Section(options)
 	local column = self.Columns[options.Side or 1]
 	local headerH = options.Description and Metrics.HeaderDescH or Metrics.HeaderH
 	local root = new("Frame", { Name = options.Name, Size = Dim2(1, 0, 0, headerH) }, column.Scroll)
-	local header = new("TextButton", { Size = Dim2(1, 0, 0, headerH - 8) }, root)
+	local header = new("TextButton", { Size = Dim2(1, 0, 0, headerH), ZIndex = 2 }, root)
 	local hovering = false
-	local titleColor = function() return hovering and Current.Text or Current.InactiveText end
-	local icon = makeIcon(header, pickIcon(options.Icon) or "cube", 16, titleColor, "Tab")
-	local title = label(header, { Text = options.Name, X = 27, Fg = titleColor, Truncate = Enum.TextTruncate.AtEnd })
+	local iconColor = function() return hovering and Current.Accent or Current.InactiveText end
+	local icon = makeIcon(header, pickIcon(options.Icon) or "cube", 14, iconColor, "Inline", { Position = Offset(Metrics.Pad + 1, (Metrics.HeaderH - 14) / 2 + 1) })
+	local title = label(header, { Text = options.Name, TextSize = 13, X = Metrics.Pad + 23, RowH = Metrics.HeaderH, Right = Metrics.Pad, Weight = Enum.FontWeight.Bold, Truncate = Enum.TextTruncate.AtEnd })
 	if options.Description then
-		label(header, { Fg = "InactiveText", Text = options.Description, TextSize = 11, RowH = 14, Y = 18, Truncate = Enum.TextTruncate.AtEnd })
+		label(header, { Fg = "InactiveText", Text = options.Description, TextSize = 11, X = Metrics.Pad + 23, RowH = 14, Y = 24, Right = Metrics.Pad, Truncate = Enum.TextTruncate.AtEnd })
 	end
+	new("Frame", { Bg = "Outline", Position = Offset(1, headerH - 1), Size = Dim2(1, -2, 0, 1) }, header)
 	local section
 	local card = new("Frame", {
-		Bg = "Inline", Active = true, Position = Offset(1, headerH + 1), Size = Dim2(1, -2, 0, 0),
+		Bg = "Inline", Active = true, Position = Offset(1, 1), Size = Dim2(1, -2, 0, 0),
 		Radius = Metrics.CardRadius,
 	}, root)
 	local stroke = new("UIStroke", { ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Thickness = 1 }, card)
 	bind(stroke, "Color", function() return section and section.Dragging and Current.Accent or Current.Outline end)
-	local body = new("Frame", { Position = Offset(Metrics.Pad - 1, -1), Size = Dim2(1, -(Metrics.Pad - 1) * 2, 1, 2) }, card)
+	local body = new("Frame", { Position = Offset(Metrics.Pad - 1, headerH - 1), Size = Dim2(1, -(Metrics.Pad - 1) * 2, 1, 2 - headerH) }, card)
 	section = setmetatable({
 		Window = win, Tab = self, Column = column, Name = options.Name, IconName = pickIcon(options.Icon) or "cube", Root = root, Card = card, Body = body,
 		Items = {}, HeaderH = headerH, TotalH = headerH, CardH = 0, Y = 0, Dragging = false, Dropping = false, Title = title,
 	}, Section)
 	table.insert(column.Sections, section)
 	table.insert(win.Sections, section)
-	hoverable(header, function() hovering = true; icon.Update(); refresh(title) end, function() hovering = false; icon.Update(); refresh(title) end)
+	hoverable(header, function() hovering = true; icon.Update() end, function() hovering = false; icon.Update() end)
 	header.MouseButton1Down:Connect(function() section:_beginDrag() end)
 	section:Layout(false)
 	return section
@@ -2554,7 +2583,7 @@ function Window:Tab(options)
 	local hole = function() return isActive() and Current.Inline or Current.Background end
 	tab.IconName = pickIcon(options.Icon) or "cube"
 	local iconColor = function() return isActive() and Current.Accent or color() end
-	tab.Icon = makeIcon(button, tab.IconName, 16, iconColor, hole, { Position = Offset(6, 6) })
+	tab.Icon = makeIcon(button, tab.IconName, 16, iconColor, hole, { Position = Offset(6, 7) })
 	tab.Label = label(button, { Text = options.Name, X = 33, TextSize = 13, RowH = Metrics.TabH, Fg = color, Right = 6, Truncate = Enum.TextTruncate.AtEnd })
 	tab.LabelY = tab.Label.Position.Y.Offset
 
@@ -2637,7 +2666,7 @@ function Window:SelectTab(tab, instant)
 	self.Indicator.Visible = true
 	place(self.Indicator, "Position", Offset(Metrics.Pad + 1, tab.Y + 1 - self.TabListTop), not instant, "Soft")
 	if not instant then
-		self.Veil.BackgroundTransparency = 0
+		self.Veil.BackgroundTransparency = 0.5
 		animate(self.Veil, "BackgroundTransparency", 1, "Soft")
 		tab.Page.Position = Offset(0, 10)
 		animate(tab.Page, "Position", Offset(0, 0), "Soft")
@@ -2765,6 +2794,7 @@ function Window:ApplyTheme(name, silent)
 	for inst in Bound do refresh(inst, not hidden[inst] and "Soft" or false) end
 	for _, row in self.ThemeRows do row.Color:Set(Current[row.Key], nil, true) end
 	self:_refreshLogo()
+	self:_applySeason()
 	if not silent then self:Notify(('Applied "%s" theme.'):format(name)) end
 end
 
@@ -3181,8 +3211,7 @@ local function touchOnly()
 end
 
 function Window:_buildPane()
-	local frame = new("TextButton", { Name = "Pane", Bg = "Tab", Size = Dim2(1, 0, 1, 0), Radius = Metrics.WindowRadius, Visible = false, ZIndex = 6 }, self.Content)
-	new("Frame", { Bg = "Tab", Size = Dim2(0, 12, 1, 0) }, frame)
+	local frame = new("TextButton", { Name = "Pane", Size = Dim2(1, 0, 1, 0), Visible = false, ZIndex = 6 }, self.Content)
 	local pane = { Frame = frame }
 	pane.Top = new("Frame", { Size = Dim2(1, 0, 0, 0), ZIndex = 2 }, frame)
 	pane.Scroll = new("ScrollingFrame", {
@@ -3225,22 +3254,31 @@ function Window:ClosePane()
 	self.ActivePane = nil
 	pane.Frame.Visible = false
 	self.Pages.Visible = true
-	self.Veil.BackgroundTransparency = 0
+	self.Veil.BackgroundTransparency = 0.5
 	animate(self.Veil, "BackgroundTransparency", 1, "Soft")
 	if pane.OnClose then pane.OnClose() end
 end
 
 local function paneCard(parent, x, y, width, icon, title, detail)
-	makeIcon(parent, icon, 16, "InactiveText", "Tab", { Position = Offset(x, y) })
+	local shell = new("Frame", { Bg = "Inline", Position = Offset(x + 1, y + 1), Size = Offset(width - 2, Metrics.HeaderH), Radius = Metrics.CardRadius, Border = "Outline" }, parent)
+	makeIcon(shell, icon, 14, "InactiveText", "Inline", { Position = Offset(Metrics.Pad, (Metrics.HeaderH - 14) / 2) })
 	local side = detail and floor(width * 0.4) or 0
-	label(parent, { Fg = "InactiveText", Text = title, X = x + 27, Y = y, W = width - 27 - side, Truncate = Enum.TextTruncate.AtEnd })
+	label(shell, { Text = title, TextSize = 13, X = Metrics.Pad + 22, RowH = Metrics.HeaderH - 1, Right = side + Metrics.Pad, Weight = Enum.FontWeight.Bold, Truncate = Enum.TextTruncate.AtEnd })
 	if detail then
-		local text = label(parent, { Fg = "InactiveText", Text = detail, TextSize = 11, X = x + width - side, Y = y, W = side - 2, Truncate = Enum.TextTruncate.AtEnd })
+		local text = label(shell, { Fg = "InactiveText", Text = detail, TextSize = 11, X = width - 2 - side - Metrics.Pad, RowH = Metrics.HeaderH - 1, W = side, Truncate = Enum.TextTruncate.AtEnd })
 		text.TextXAlignment = Enum.TextXAlignment.Right
 	end
-	return new("Frame", {
-		Bg = "Inline", Position = Offset(x + 1, y + Metrics.HeaderH + 1), Size = Offset(width - 2, 0), Radius = Metrics.CardRadius, Border = "Outline",
-	}, parent)
+	new("Frame", { Bg = "Outline", Position = Offset(0, Metrics.HeaderH - 2), Size = Dim2(1, 0, 0, 1) }, shell)
+	local card = new("Frame", { Position = Offset(x + 1, y + Metrics.HeaderH + 1), Size = Offset(width - 2, 0), ZIndex = 2 }, parent)
+	local function follow()
+		shell.Position = card.Position - Offset(0, Metrics.HeaderH)
+		shell.Size = card.Size + Offset(0, Metrics.HeaderH)
+	end
+	card:GetPropertyChangedSignal("Size"):Connect(follow)
+	card:GetPropertyChangedSignal("Position"):Connect(follow)
+	card:GetPropertyChangedSignal("Visible"):Connect(function() shell.Visible = card.Visible end)
+	card.Destroying:Once(function() shell:Destroy() end)
+	return card
 end
 
 local function paneButton(parent, text, accent)
@@ -4730,8 +4768,13 @@ function Window:BuildSettings(tab)
 	end })
 
 	local theming = tab:Section({ Name = "Theming", Icon = "palette", Side = 2 })
-	theming:Dropdown({ Raw = true, Name = "Theme", Options = ThemeOrder, Default = self.ThemeName, MaxRows = 11, NoSave = true, Callback = function(value) self:ApplyTheme(value) end })
+	theming:Dropdown({ Raw = true, Name = "Theme", Options = ThemeOrder, Default = self.ThemeName, MaxRows = 11, NoSave = true, Callback = function(value)
+		self:ApplyTheme(value)
+		self:SetLook("Theme", value)
+	end })
 	theming:Dropdown({ Name = "Casing", Options = Casings, Default = "Lower Case", NoSave = true, Callback = function(value) self:SetCasing(value) end })
+	theming:Toggle({ Name = "Corner Gradient", Default = self:GetLook("Gradient"), NoSave = true, Callback = function(value) self:SetLook("Gradient", value) end })
+	theming:Toggle({ Name = "Falling Diamonds", Default = self:GetLook("Diamonds"), NoSave = true, Callback = function(value) self:SetLook("Diamonds", value) end })
 	theming:Toggle({ Name = "Window Glow", Default = self:GetLook("Glow"), NoSave = true, Callback = function(value) self:SetLook("Glow", value) end })
 	theming:Slider({ Name = "Glow Strength", Min = 10, Max = 100, Default = self:GetLook("GlowStrength"), Suffix = "%", NoSave = true, Callback = function(value) self:SetLook("GlowStrength", value) end })
 	theming:Divider()
@@ -4757,8 +4800,8 @@ function Window:BuildSettings(tab)
 	if self.Started then self:_showOverlays() end
 	menu:Toggle({ Name = "Profile Card", Default = self:GetLook("Profile"), NoSave = true, Callback = function(value) self:SetLook("Profile", value) end })
 	menu:Toggle({ Name = "Session Stats", Default = self:GetLook("Stats"), NoSave = true, Callback = function(value) self:SetLook("Stats", value) end })
-	menu:Toggle({ Name = "Snowfall", Default = self.SnowLayer ~= nil and self.SnowLayer.Visible, NoSave = true, Callback = function(value) self:SetSnow(value) end })
-	menu:Toggle({ Name = "Christmas Lights", Default = self.DecorLayer ~= nil and self.DecorLayer.Visible, NoSave = true, Callback = function(value) self:SetDecor(value) end })
+	self.SnowToggle = menu:Toggle({ Name = "Snowfall", Default = self.SnowLayer ~= nil and self.SnowLayer.Visible, NoSave = true, Callback = function(value) self:SetSnow(value) end })
+	self.DecorToggle = menu:Toggle({ Name = "Christmas Lights", Default = self.DecorLayer ~= nil and self.DecorLayer.Visible, NoSave = true, Callback = function(value) self:SetDecor(value) end })
 	menu:Toggle({ Name = "Silent Execute", Default = readSilent(), NoSave = true, Callback = writeSilent })
 	menu:Slider({ Name = "Auto Close Next Execute", Min = 0, Max = 60, Default = readAutoClose(self), Suffix = "s", NoSave = true, Callback = function(value) writeAutoClose(self, value) end })
 	menu:Dropdown({ Raw = true, Name = "Font", Options = FontOrder, Default = "Builder Sans", NoSave = true, Callback = function(value) self:SetFont(value) end })
@@ -4954,6 +4997,8 @@ do
 		end
 		return table.concat(out)
 	end
+
+	Window._decodeBase64 = decodeBase64
 
 	local function playerIcon(name)
 		if IconAssets[name] == nil then
@@ -5909,6 +5954,16 @@ end
 
 function Window:SetSnow(enabled)
 	if self.SnowLayer then self.SnowLayer.Visible = enabled == true end
+	self:_applyBackdrop()
+end
+
+function Window:_applySeason()
+	local festive = self.SnowOption
+	if festive == nil then festive = self.ThemeName == "Christmas" and not touchOnly() end
+	self:SetSnow(festive)
+	self:SetDecor(festive)
+	if self.SnowToggle then self.SnowToggle:Set(festive, true) end
+	if self.DecorToggle then self.DecorToggle:Set(festive, true) end
 end
 
 function Window:_buildDecor(enabled)
@@ -6003,6 +6058,89 @@ function Window:_buildTouchButton()
 end
 
 do
+	local Art = {
+		gem = "iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAMAAADVRocKAAAAkFBMVEUAAADY2Nj5+fnGxsbo6OiIiIi3t7eWlpanp6cREREoKCg5OTm3t7eqqqpZWVmXl5eIiIhISEgcHBx1dXWFhYVjY2NsbGyYmJg1NTV0dHRNTU1bW1s2NjZ9fX2ampojIyPBwcGhoaEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAARuDV1AAAAMHRSTlMA/v7+/v79/v4RMEnTzW2yq1Yjj5t4ick9fGVbDKCIE9O/AAAAAAAAAAAAAAAAAAAb/uJ5AAADPklEQVR42u2Z63LjIAyFURDg2Ent3Npkb919/5dcSHPhImHs2DM7sz7/OtNIgfNJCCLEokWLFv2/WvdLrMeH3yGEkkoBhjKqAhkI3oq/PqzCYCut1CpSpSoMkto/6sIEmyg+YqVMnEArEy0TcFMW/5LEt/uh4wSglIx3Eo8l8c9pfBsM4gSolMZkDbuCBJDER+sxxglWxpmQaN8bv00XQFngXDZpfNz2xX8j4jsk0wQOXSLDIR+/JsI7C2SagHLZZWiyCX5TC5CEx6wJKHMVfqTio6YsYEywGdpMiyDjW48rKoGmEwCe+BZBxqfKLGOCzVAXtwi2zNhSy7WMCx3fWkCUGe8y2zLOTHy6zHImMC2DMYC14FpqkslAtIyWWwBdZlkTqJbxxsWnO12PCWnLqLnw7jRjLGBLjWgZ6w2y/+m+JnJ8GQm0DRL0p98ijJpendeUuhniq9bvep3UnIzdB1pQKVUxn6r0x48yE2ydZSjiclsLokrYsyUj2TqwFVJxCWTS8OocRmwla24BTcG8eJelHbky4OKTU+SJyaC5dm24HQLm5D8iZwJ34NA7BB07E+EQEzSTADKzEQ0rAyoHqc6MFWvJmCDJZl2VAdoPK3nkcJA2Ay83N1BLIe2/5lCwUqAiaQG894/vByzqFmSf4AHtgZUAlYIUPsruUFss6BbUDunCm20Ka2oCCWnpLTOFVSagUpA2A27iqQmmD9Lye/h1TMJkjzBvQQmgGVhjUBNIywDNwBqBGkNaCigPawRqbMFmxNNLCGsIanKY1WKEav5YiyFtxCg1LKg62CH4NvZhyoc1ONYCSIcCysDqgxpAOhxQXx1SoPoWjAGUhtUD1Yd0K158ftykoPqQ6v2LCZ6wPkH1J65GvKwmMeHZJ8YDSsH6APUBKZymeQZ+x2D+ehxm8HOqh+YbrLdj7Q4ptNM9ZX/Bepu/7pBuxYRv5ZsnqPeJ63VAA1jlo1vc+0QjJlXzAPULUtiJieWm4mu3uO7QsBGiTHYqdiZcIYXDHL+KdOjmL9cnpgTU1x/X5Ww9TwpoeIXT7pGjmhbQAFbtnn2q83w/TtU2gWnEjPpu1GXeH9h+tWJurcWiRYv+Nf0F8qEyYl8j+SwAAAAASUVORK5CYII=",
+		glow = "iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAQAAAAAYLlVAAADk0lEQVR42sVZ247qMAycXfX//3dpYp8HROPLOAks7GklWkGJp+O786UKQKFQCBQdgo6Oho6GhobTnDecuF2f9/PH3I9f7b/u69zXvK9/l6VQ4Bv2UMQjf2O/1eL32X/DcZjFxqLqrnbB+BQTqenpCZzjejyfcFD0WnTnredvrxGA0lOK76vnPXOWtQkTB+RiQCCXUFnCmHEWWZsAOcwfxZzq7gYUWTKDxEC2D8dADwxYEOrAWAiyyYzlIlqBDhUMugX9+uzm3kMQB3iuLCuUGPGdAQtgCM5nDwpSw9LaXKkiKgD2FHNX28ncQkr3PdCMDaghP4KwLHTCx0o89wXKwMgGnULpzi5qVnRiE+oZUODCzxngEDoRrsFpmUGqjQPNMeABtJDJdmDk+KEhg2i0AZuQvRk2c30GQuWUNBCdFyWS/OBRFdg7DoMZJQNBcsFpyHmoQAKAwUAjMFjsUKoGkq48gBwJmrGEVnDAA5cSFrBiQJ2vd0O+LaxqMDLxCp4TFgAYAxULPIhroQZqhMMMOzHEzEIO10KS10MZCBHxAnALDHgzrDhgXhFdMnoBLdQ4A9EQKxZ64RPr3DBloFZCBrHjC1IZoAeAxICQcDTE2wA184ZFSj5wujJSiqQ8s4Rshry8LeLAzdiAD8csIPWJSw5H7LvvPwPA7ICz4IHMM6KuADyU0IkdRA6qWqEXblgaoVI/YMVZSwkqKqEqUcqGbQZgBaETZ5xnAsrAT6hWxLUozBu6c0Df+XdqgJOG9hEH4JpSH44YC/7Tv39PncO0PWcANLQizNxauGYVbLw/B6CkH+qFMqryTEII1mcBKGlFWK8UwxALQNhnAKaQEtKsCm3X4tsrScQTAKcpFTgDTBHxU8oYuBxS3VzXVkPITLA+MYvXPQC+ZJYJCzIVnRPQkgGmAnWjiDgdqK6+IdmcFFoGGABdjCqqTgA7+vdleYQgSxD1eGJbvFXBjAMl/T9rwZ4Wb0sykBFkjAmaxLLqF/viOQMI4jWIksSOvip+2AD3BKYKC0x2JgC7AFYQmOBM/JPix5SsMsQ8up7NBF84KgB4cnr+ongLAG6p9WA+TsfxKoCethm04AF03PIL4YwBhJ2RvGfyRuF2XJ93fCogxaDhHQDYppMm23ijcLtlk+0AE7FvEp4ZABX0IdFx267eetvbivu1Cvgm08cE551T0I2ljx9HEPMnQu3x9ecSw/H9n+XjHxDymJvdcMuFAAAAAElFTkSuQmCC",
+	}
+	local Assets = {}
+
+	local function art(name)
+		if Assets[name] == nil then
+			Assets[name] = false
+			if hasFileApi() then
+				local path = "nobulem_assets/backdrop_" .. name .. "_1.png"
+				pcall(function()
+					if not isfile(path) then
+						ensureFolder("nobulem_assets")
+						writefile(path, Window._decodeBase64(Art[name]))
+					end
+					Assets[name] = customAsset(path) or false
+				end)
+			end
+		end
+		return Assets[name] or nil
+	end
+
+	local function gemColor()
+		local h, s, v = Current.Accent:ToHSV()
+		local color = Color3.fromHSV(h, math.min(1, s * 1.95), v * 0.62)
+		local base = Current.Tab
+		return base:Lerp(color, base.G > 0.5 and 0.35 or 0.95)
+	end
+
+	function Window:_buildBackdrop()
+		local glow = art("glow")
+		if glow then
+			self.CornerGlow = new("ImageLabel", { Name = "CornerGlow", Image = glow, Size = Offset(330, 230), Radius = Metrics.WindowRadius, ImageTransparency = 0.52, ZIndex = 0 }, self.Root)
+			bind(self.CornerGlow, "ImageColor3", "Accent")
+		else
+			self.CornerGlow = new("Frame", { Name = "CornerGlow", Bg = "Accent", BackgroundTransparency = 0, Size = Offset(300, 210), Radius = Metrics.WindowRadius, ZIndex = 0 }, self.Root)
+			new("UIGradient", { Rotation = 55, Transparency = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 0.52), NumberSequenceKeypoint.new(0.25, 0.8), NumberSequenceKeypoint.new(0.48, 1), NumberSequenceKeypoint.new(1, 1),
+			}) }, self.CornerGlow)
+		end
+
+		local layer = new("Frame", { Name = "Diamonds", Position = Offset(Metrics.ContentX, 1), Size = Dim2(1, -Metrics.ContentX - 1, 1, -2), ClipsDescendants = true, ZIndex = 0 }, self.Root)
+		self.DiamondLayer = layer
+		local image = art("gem")
+		local sprite = not image and lucideData("gem") or nil
+		if image or sprite then
+			local rng = Random.new()
+			local count = touchOnly() and 7 or 14
+			local gems = {}
+			for index = 1, count do
+				local size = rng:NextInteger(26, 46)
+				local frame = new("ImageLabel", { Image = image or sprite.Url, AnchorPoint = Vec2(0.5, 0.5), Size = Offset(size, size), ImageTransparency = 1 }, layer)
+				if sprite then frame.ImageRectOffset, frame.ImageRectSize = sprite.ImageRectOffset, sprite.ImageRectSize end
+				bind(frame, "ImageColor3", gemColor)
+				NoFade[frame] = true
+				table.insert(gems, {
+					Frame = frame, X = (index - 0.5 + rng:NextNumber(-0.4, 0.4)) / count, Y = (index * 0.618) % 1, Size = size,
+					Speed = 10 + size * 0.45, Sway = rng:NextNumber(4, 12), Rate = rng:NextNumber(0.35, 0.8),
+					Phase = rng:NextNumber(0, math.pi * 2), Tilt = rng:NextNumber(14, 28), Base = rng:NextNumber(0, 0.25),
+				})
+			end
+			local function step(dt)
+				if not layer.Visible or not self.Holder.Visible then return end
+				local area = layer.AbsoluteSize
+				if area.X <= 0 or area.Y <= 0 then return end
+				local alpha = self.Fader.Alpha
+				for _, gem in gems do
+					gem.Phase += gem.Rate * dt
+					gem.Y += gem.Speed / area.Y * dt
+					local margin = gem.Size / area.Y
+					if gem.Y > 1 + margin then gem.Y = -margin end
+					gem.Frame.Position = UDim2.fromScale(gem.X + math.sin(gem.Phase) * gem.Sway / area.X, gem.Y)
+					gem.Frame.Rotation = math.sin(gem.Phase * 0.8 + gem.Tilt) * gem.Tilt
+					gem.Frame.ImageTransparency = 1 - (1 - gem.Base) * alpha
+				end
+			end
+			Jobs[step] = true
+			table.insert(self.Jobs, step)
+		end
+		self:_applyBackdrop()
+	end
+
 	local LookFile = "nobulem/look.json"
 	local ProfileFile = "nobulem/discord.json"
 	local AvatarFolder = "nobulem_assets/discord"
@@ -6023,7 +6161,7 @@ do
 		end)
 	end
 
-	local Look = { Glow = true, GlowStrength = 60, Profile = true, Stats = true }
+	local Look = { Glow = true, GlowStrength = 60, Profile = true, Stats = true, Gradient = true, Diamonds = true, Theme = "" }
 	for key, value in readTable(LookFile) or {} do
 		if type(Look[key]) == type(value) then Look[key] = value end
 	end
@@ -6037,12 +6175,19 @@ do
 		if type(Look[key]) ~= type(value) then return end
 		Look[key] = value
 		self:_applyGlow(true)
+		self:_applyBackdrop()
 		self:_layoutSidebar()
 		self.LookVersion = (self.LookVersion or 0) + 1
 		local version = self.LookVersion
 		task.delay(0.4, function()
 			if self.LookVersion == version then writeTable(LookFile, Look) end
 		end)
+	end
+
+	function Window:_applyBackdrop()
+		if not self.DiamondLayer then return end
+		self.CornerGlow.Visible = Look.Gradient
+		self.DiamondLayer.Visible = Look.Diamonds and not (self.SnowLayer ~= nil and self.SnowLayer.Visible)
 	end
 
 	function Window:_buildGlow()
@@ -6308,7 +6453,7 @@ do
 	end
 end
 
-local Blossom = { Themes = Themes, ThemeOrder = ThemeOrder, Metrics = Metrics, Fonts = Fonts, Current = Current, SeasonalTheme = SeasonalTheme }
+local Blossom = { Themes = Themes, ThemeOrder = ThemeOrder, Metrics = Metrics, Fonts = Fonts, Current = Current }
 
 local LastWindow
 
@@ -6317,7 +6462,8 @@ function Blossom.new(options)
 	local globalEnv = typeof(getgenv) == "function" and getgenv() or nil
 	local previous = LastWindow or (globalEnv and globalEnv.__BlossomWindow)
 	if previous then pcall(previous.Destroy, previous) end
-	local startTheme = options.Theme and Themes[options.Theme] and options.Theme or DefaultTheme
+	local savedTheme = Window:GetLook("Theme")
+	local startTheme = Themes[savedTheme] and savedTheme or options.Theme and Themes[options.Theme] and options.Theme or DefaultTheme
 	for key, value in Themes[startTheme] do Current[key] = value end
 	if options.Font then FontFamily = Fonts[options.Font] or options.Font end
 	local minSize = options.MinSize or Vec2(Metrics.MinWindowW, Metrics.MinWindowH)
@@ -6391,7 +6537,7 @@ function Blossom.new(options)
 		Name = "Tabs", Position = Offset(0, win.TabListTop), Size = Dim2(1, 0, 1, -(win.TabListTop + Metrics.Pad + Metrics.SearchH + Metrics.Gap)),
 		ScrollBarThickness = 0, CanvasSize = Offset(0, 0), ClipsDescendants = true, ScrollingDirection = Enum.ScrollingDirection.Y,
 	}, sidebar)
-	win.Indicator = new("Frame", { Bg = function() return Current.Inline:Lerp(Current.Accent, 0.1) end, Size = Offset(Metrics.TabW - 2, Metrics.TabH - 2), Radius = Metrics.PillRadius, Border = "Outline", Visible = false }, win.TabList)
+	win.Indicator = new("Frame", { Bg = function() return Current.Inline:Lerp(Current.Accent, 0.14) end, Size = Offset(Metrics.TabW - 2, Metrics.TabH - 2), Radius = Metrics.PillRadius, Border = function() return Current.Outline:Lerp(Current.Accent, 0.16) end, Visible = false }, win.TabList)
 	local searchButton = new("TextButton", {
 		Position = Dim2(0, Metrics.Pad + 1, 1, -(Metrics.Pad + Metrics.SearchH) + 1), Size = Offset(Metrics.TabW - 2, Metrics.SearchH - 2), Radius = Metrics.PillRadius, Border = "Outline", BackgroundTransparency = 0,
 	}, sidebar)
@@ -6402,9 +6548,11 @@ function Blossom.new(options)
 	searchButton.MouseButton1Click:Connect(function() win:OpenSearch() end)
 
 	new("Frame", { Bg = "Outline", Position = Offset(Metrics.SidebarW, 0), Size = Dim2(0, 1, 1, 0) }, root)
-	local content = new("Frame", { Bg = "Tab", Position = Offset(Metrics.ContentX, 0), Size = Dim2(1, -Metrics.ContentX, 1, 0), Radius = Metrics.WindowRadius }, root)
+	local surface = new("Frame", { Name = "Surface", Bg = "Tab", Position = Offset(Metrics.ContentX, 0), Size = Dim2(1, -Metrics.ContentX, 1, 0), Radius = Metrics.WindowRadius, ZIndex = 0 }, root)
+	new("Frame", { Name = "CornerPatch", Bg = "Tab", Size = Dim2(0, 12, 1, 0) }, surface)
+	win:_buildBackdrop()
+	local content = new("Frame", { Position = Offset(Metrics.ContentX, 0), Size = Dim2(1, -Metrics.ContentX, 1, 0) }, root)
 	win.Content = content
-	new("Frame", { Name = "CornerPatch", Bg = "Tab", Size = Dim2(0, 12, 1, 0) }, content)
 	win.Pages = new("Frame", {
 		Name = "Pages", Position = Offset(0, Metrics.Pad), Size = Dim2(1, 0, 1, -Metrics.Pad * 2), ClipsDescendants = true,
 	}, content)
@@ -6415,9 +6563,10 @@ function Blossom.new(options)
 	win.Dropdowns = new("Frame", { Name = "Dropdowns", Size = Dim2(1, 0, 1, 0), ZIndex = 45 }, screen)
 	win.Notifications = new("Frame", { Name = "Notifications", Position = Offset(16, 16), Size = Offset(600, 600), ZIndex = 50 }, screen)
 
-	local festive = options.Snow == nil and startTheme == "Christmas" and not (UserInputService.TouchEnabled and not UserInputService.MouseEnabled) or options.Snow == true
-	win:_buildSnow(festive)
-	win:_buildDecor(festive)
+	win.SnowOption = options.Snow
+	win:_buildSnow(false)
+	win:_buildDecor(false)
+	win:_applySeason()
 	win:_buildWatermark(options)
 	win:_buildHotkeys()
 	win:_buildSpotify()
