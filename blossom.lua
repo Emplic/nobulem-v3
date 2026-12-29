@@ -5257,7 +5257,9 @@ function Window:Destroy()
 	end
 	if Focus == self then Focus = nil end
 	if ScreenRef == self.Screen then ScreenRef = nil end
-	self.Screen:Destroy()
+	local screen, closer = self.Screen, self.Closer
+	self.Closer = nil
+	if not pcall(function() screen:Destroy() end) and closer then task.spawn(closer) end
 end
 
 local function customAsset(path)
@@ -8062,6 +8064,10 @@ function Blossom.new(options)
 	win.Popups = new("Frame", { Name = "Popups", Size = Dim2(1, 0, 1, 0), ZIndex = 40 }, screen)
 	win.Dropdowns = new("Frame", { Name = "Dropdowns", Size = Dim2(1, 0, 1, 0), ZIndex = 45 }, screen)
 	win.Notifications = new("Frame", { Name = "Notifications", Position = Offset(16, 16), Size = Offset(600, 600), ZIndex = 50 }, screen)
+	win.Closer = task.spawn(function()
+		coroutine.yield()
+		screen:Destroy()
+	end)
 
 	win.SnowOption = options.Snow
 	win:_buildSnow(false)
