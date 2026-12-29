@@ -52,6 +52,11 @@ local Themes = {
 		Text = RGB(240, 240, 240), InactiveText = RGB(150, 150, 150), Accent = RGB(247, 145, 209), Element = RGB(37, 37, 37),
 		Gradient = RGB(255, 255, 255), Shadow = RGB(0, 0, 0), HoveredElement = RGB(50, 50, 50),
 	},
+	OLED = {
+		Background = RGB(0, 0, 0), Tab = RGB(0, 0, 0), Outline = RGB(30, 30, 30), Inline = RGB(9, 9, 9),
+		Text = RGB(245, 245, 245), InactiveText = RGB(138, 138, 138), Accent = RGB(247, 145, 209), Element = RGB(18, 18, 18),
+		Gradient = RGB(255, 255, 255), Shadow = RGB(0, 0, 0), HoveredElement = RGB(34, 34, 34),
+	},
 	["Valentine's Day"] = {
 		Background = RGB(22, 22, 22), Tab = RGB(17, 17, 17), Outline = RGB(34, 33, 34), Inline = RGB(22, 22, 22),
 		Text = RGB(233, 233, 233), InactiveText = RGB(104, 102, 110), Accent = RGB(238, 8, 92), Element = RGB(17, 17, 17),
@@ -129,7 +134,7 @@ local Themes = {
 	},
 }
 setmetatable(Themes, { __index = function(themes, name) return name == "Christmas" and rawget(themes, "Legacy Christmas") or nil end })
-local ThemeOrder = { "Nobulem", "Valentine's Day", "Halloween", "Xmas", "Blossom", "Afterglow", "Frostbite", "Volt", "Obsidian", "Sakura Drift", "Neon Mirage", "Copper Dust", "Abyss", "Porcelain", "Graphite", "Legacy Christmas" }
+local ThemeOrder = { "Nobulem", "OLED", "Valentine's Day", "Halloween", "Xmas", "Blossom", "Afterglow", "Frostbite", "Volt", "Obsidian", "Sakura Drift", "Neon Mirage", "Copper Dust", "Abyss", "Porcelain", "Graphite", "Legacy Christmas" }
 local ThemeKeys = {
 	{ "Background", "Background" }, { "Tab", "Tab" }, { "Outline", "Outline" }, { "Inline", "Inline" },
 	{ "Text", "Text" }, { "Inactive Text", "InactiveText" }, { "Accent", "Accent" }, { "Element", "Element" },
