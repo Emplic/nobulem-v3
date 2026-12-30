@@ -1534,13 +1534,16 @@ function Section:_restyle()
 	self.HeaderLine.Visible = not flat
 	if self.Detail then self.Detail.Visible = not flat end
 	local title = self.Title
-	title.Position = flat and Offset(Metrics.Pad + 3, capOffset(16, 13)) or self.TitlePosition
+	local glyph = self.Glyph
+	local shift = glyph and 17 or 0
+	title.Position = flat and Offset(Metrics.Pad + 3 + shift, capOffset(16, 13)) or self.TitlePosition + Offset(shift, 0)
+	if glyph then glyph.Root.Position = flat and Offset(Metrics.Pad + 3, 2) or Offset(Metrics.Pad + 1, math.floor((Metrics.HeaderH - 12) / 2)) end
 	title.Size = Dim2(1, -title.Position.X.Offset - Metrics.Pad, 0, flat and 18 or Metrics.HeaderH)
 	local pill = win.Style and win.Style.Pill
 	self.Notch.Visible = flat
 	self.Notch.BackgroundColor3 = pill or Current.Inline
 	self.Notch.BackgroundTransparency = pill and 0.15 or 0
-	local width = math.ceil(title.TextBounds.X) + 10
+	local width = math.ceil(title.TextBounds.X) + 10 + shift
 	self.Notch.Position, self.Notch.Size = Offset(Metrics.Pad - 2, pill and 0 or 6), Offset(width, pill and 16 or 3)
 	self.Card.Position = Offset(1, 1 + self.CardTop)
 	self.Card.BackgroundTransparency = flat and win.Style and win.Style.Card or 0
@@ -2739,6 +2742,7 @@ function Tab:Section(options)
 	local header = new("TextButton", { Size = Dim2(1, 0, 0, headerH), ZIndex = 2 }, root)
 	local notch = new("Frame", { Radius = 4, Visible = false }, header)
 	local title = label(header, { Text = options.Name, TextSize = 13, X = Metrics.Pad + 1, RowH = Metrics.HeaderH, Right = Metrics.Pad, Weight = Enum.FontWeight.Bold, Truncate = Enum.TextTruncate.AtEnd })
+	local glyph = options.Icon and makeIcon(header, pickIcon(options.Icon), 12, function() return Current.Accent end, "Inline", { Position = Offset(Metrics.Pad + 1, 0) }) or nil
 	local detail
 	if options.Description then
 		detail = label(header, { Fg = "InactiveText", Text = options.Description, TextSize = 11, X = Metrics.Pad + 1, RowH = 14, Y = 24, Right = Metrics.Pad, Truncate = Enum.TextTruncate.AtEnd })
@@ -2755,12 +2759,12 @@ function Tab:Section(options)
 	section = setmetatable({
 		Window = win, Tab = self, Column = column, Name = options.Name, IconName = pickIcon(options.Icon) or "cube", Root = root, Card = card, Body = body,
 		Items = {}, HeaderH = headerH, TotalH = headerH, CardH = 0, Y = 0, Dragging = false, Dropping = false, Title = title, TitlePosition = title.Position,
-		Header = header, HeaderLine = headerLine, Detail = detail, Notch = notch, CardTop = 0, WideHeader = headerH,
+		Header = header, HeaderLine = headerLine, Detail = detail, Notch = notch, Glyph = glyph, CardTop = 0, WideHeader = headerH,
 	}, Section)
 	table.insert(column.Sections, section)
 	table.insert(win.Sections, section)
 	header.MouseButton1Down:Connect(function() section:_beginDrag() end)
-	title:GetPropertyChangedSignal("TextBounds"):Connect(function() notch.Size = Offset(math.ceil(title.TextBounds.X) + 10, notch.Size.Y.Offset) end)
+	title:GetPropertyChangedSignal("TextBounds"):Connect(function() notch.Size = Offset(math.ceil(title.TextBounds.X) + (glyph and 27 or 10), notch.Size.Y.Offset) end)
 	section:_restyle()
 	return section
 end
