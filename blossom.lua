@@ -39,7 +39,7 @@ local Metrics = {
 	Pad = 10, Gap = 8, SectionGap = 10,
 	Radius = 4, SmallRadius = 2, CardRadius = 5, PillRadius = 5, PopupRadius = 6, FloatRadius = 6, WindowRadius = 8,
 	WindowW = 586, WindowH = 466, MinWindowW = 520, MinWindowH = 380, SidebarW = 141, ContentX = 142, ColumnW = 207,
-	TabW = 121, TabH = 28, TabPitch = 32, CategoryToTab = 25, TabToCategory = 25, FirstCategory = 56, SearchH = 28,
+	TabW = 121, TabH = 28, TabPitch = 32, CategoryToTab = 25, TabToCategory = 25, FirstCategory = 56, SearchH = 28, HeadLine = 42,
 	Row = 16, HeaderH = 32, HeaderDescH = 46,
 	DividerH = 9, SliderH = 33, DropdownH = 47, InputH = 26, ButtonH = 28, ListRowH = 24,
 	Check = 16, CheckIndent = 25, Knob = 11, PickerKnob = 8, TrackH = 6, TrackY = 25, TrackInset = 0,
@@ -924,15 +924,6 @@ local Shadows = {
 -- UIShadow is still rolling out, so clients without it simply draw no shadow.
 local ShadowsAvailable = pcall(function() Instance.new("UIShadow"):Destroy() end)
 
-local function addSoftTint(inst)
-	inst.BackgroundColor3 = Color3.new(1, 1, 1)
-	inst.BackgroundTransparency = 0
-	local gradient = Instance.new("UIGradient")
-	gradient.Rotation = 90
-	bind(gradient, "Color", function() return ColorSequence.new(Current.Background:Lerp(Current.Accent, 0.2), Current.Background) end)
-	gradient.Parent = inst
-end
-
 local function addShadow(inst, style)
 	if not ShadowsAvailable then return nil end
 	local preset = Shadows[style]
@@ -1370,7 +1361,7 @@ end
 local function makeChip(parent, text, anchorRight, outerHeight, plain)
 	local height = (outerHeight or Metrics.ChipH) - 2
 	local chip = new("Frame", {
-		Bg = plain and "Inline" or "Element", Radius = Metrics.Radius, Border = plain and "Inline" or "Outline", Size = Offset(16, height),
+		Bg = plain and "Inline" or "Element", Radius = Metrics.Radius, Border = plain and "Inline" or "Element", Size = Offset(16, height),
 		AnchorPoint = anchorRight and Vec2(1, 0) or nil,
 	}, parent)
 	if not plain then addGradient(chip) end
@@ -1540,7 +1531,7 @@ function Section:_restyle()
 	self.HeaderH = flat and 16 or self.WideHeader
 	self.CardTop = flat and 7 or 0
 	self.Header.Size = Dim2(1, 0, 0, self.HeaderH)
-	self.Icon.Root.Visible, self.HeaderLine.Visible = not flat, not flat
+	self.HeaderLine.Visible = not flat
 	if self.Detail then self.Detail.Visible = not flat end
 	local title = self.Title
 	title.Position = flat and Offset(Metrics.Pad + 3, capOffset(16, 13)) or self.TitlePosition
@@ -1706,7 +1697,7 @@ end
 function Section:_riskyTag(item, text, name)
 	local win = self.Window
 	local function red() return win.Style and win.Style.Risky or Current.Risky or RISKY end
-	local pill = new("Frame", { Name = "RiskyTag", Bg = function() return Current.Element:Lerp(red(), 0.14) end, Size = Offset(34, 14), Radius = Metrics.Radius, Border = function() return Current.Outline:Lerp(red(), 0.45) end }, item.Frame)
+	local pill = new("Frame", { Name = "RiskyTag", Bg = "Element", Size = Offset(34, 14), Radius = Metrics.Radius, Border = "Element" }, item.Frame)
 	local caption = label(pill, { Text = "Risky", TextSize = 10, RowH = 14, W = 200, X = 6, Fg = red })
 	local probe = label(item.Frame, { Text = name, W = 2000 })
 	probe.TextTransparency = 1
@@ -1759,7 +1750,7 @@ function Section:Toggle(options)
 	local box = new("Frame", {
 		Bg = function()
 			if toggle.Value then return Current.Accent end
-			return hovering and Current.HoveredElement or Current.Element
+			return hovering and Current.HoveredElement or win.Flat and Current.Element or Current.Inline
 		end,
 		Position = Offset(1, 2), Size = Offset(Metrics.Check - 2, Metrics.Check - 2), Radius = Metrics.Radius,
 	}, item.Frame)
@@ -2746,14 +2737,11 @@ function Tab:Section(options)
 	local headerH = options.Description and Metrics.HeaderDescH or Metrics.HeaderH
 	local root = new("Frame", { Name = options.Name, Size = Dim2(1, 0, 0, headerH) }, column.Scroll)
 	local header = new("TextButton", { Size = Dim2(1, 0, 0, headerH), ZIndex = 2 }, root)
-	local hovering = false
 	local notch = new("Frame", { Radius = 4, Visible = false }, header)
-	local iconColor = function() return hovering and Current.Accent or Current.InactiveText end
-	local icon = makeIcon(header, pickIcon(options.Icon) or "cube", 14, iconColor, "Inline", { Position = Offset(Metrics.Pad + 1, (Metrics.HeaderH - 14) / 2 + 1) })
-	local title = label(header, { Text = options.Name, TextSize = 13, X = Metrics.Pad + 23, RowH = Metrics.HeaderH, Right = Metrics.Pad, Weight = Enum.FontWeight.Bold, Truncate = Enum.TextTruncate.AtEnd })
+	local title = label(header, { Text = options.Name, TextSize = 13, X = Metrics.Pad + 1, RowH = Metrics.HeaderH, Right = Metrics.Pad, Weight = Enum.FontWeight.Bold, Truncate = Enum.TextTruncate.AtEnd })
 	local detail
 	if options.Description then
-		detail = label(header, { Fg = "InactiveText", Text = options.Description, TextSize = 11, X = Metrics.Pad + 23, RowH = 14, Y = 24, Right = Metrics.Pad, Truncate = Enum.TextTruncate.AtEnd })
+		detail = label(header, { Fg = "InactiveText", Text = options.Description, TextSize = 11, X = Metrics.Pad + 1, RowH = 14, Y = 24, Right = Metrics.Pad, Truncate = Enum.TextTruncate.AtEnd })
 	end
 	local headerLine = new("Frame", { Bg = "Outline", Position = Offset(1, headerH - 1), Size = Dim2(1, -2, 0, 1) }, header)
 	local section
@@ -2767,11 +2755,10 @@ function Tab:Section(options)
 	section = setmetatable({
 		Window = win, Tab = self, Column = column, Name = options.Name, IconName = pickIcon(options.Icon) or "cube", Root = root, Card = card, Body = body,
 		Items = {}, HeaderH = headerH, TotalH = headerH, CardH = 0, Y = 0, Dragging = false, Dropping = false, Title = title, TitlePosition = title.Position,
-		Header = header, HeaderLine = headerLine, Icon = icon, Detail = detail, Notch = notch, CardTop = 0, WideHeader = headerH,
+		Header = header, HeaderLine = headerLine, Detail = detail, Notch = notch, CardTop = 0, WideHeader = headerH,
 	}, Section)
 	table.insert(column.Sections, section)
 	table.insert(win.Sections, section)
-	hoverable(header, function() hovering = true; icon.Update() end, function() hovering = false; icon.Update() end)
 	header.MouseButton1Down:Connect(function() section:_beginDrag() end)
 	title:GetPropertyChangedSignal("TextBounds"):Connect(function() notch.Size = Offset(math.ceil(title.TextBounds.X) + 10, notch.Size.Y.Offset) end)
 	section:_restyle()
@@ -2809,7 +2796,7 @@ function Window:Category(name)
 end
 
 function Window:Tab(options)
-	local y = self.SidebarY + (self.SidebarAfterCategory and Metrics.CategoryToTab or Metrics.TabPitch)
+	local y = self.SidebarY + (self.SidebarAfterCategory and Metrics.CategoryToTab or self.SidebarHasTabs and Metrics.TabPitch or 14)
 	self.SidebarAfterCategory, self.SidebarHasTabs = false, true
 	self.SidebarY = y
 
@@ -2918,9 +2905,9 @@ function Window:SetHotkeyActive(object, active)
 	local shouldShow = active and object.Key ~= nil
 	if shouldShow and not entry then
 		local frame = new("Frame", { Position = Offset(-10, self.HotkeyRowY(#self.HotkeyOrder + 1)), Size = Dim2(1, 0, 0, 24), Visible = false }, self.HotkeyList)
-		local text = label(frame, { TextSize = 12, X = 11, RowH = 24, W = 150, Truncate = Enum.TextTruncate.AtEnd })
-		local pill = new("Frame", { Bg = "Element", AnchorPoint = Vec2(1, 0), Position = Dim2(1, -9, 0, 4), Size = Offset(20, 16), Radius = Metrics.Radius, Border = "Outline" }, frame)
-		local key = label(pill, { Raw = true, Fg = "Accent", TextSize = 11, Weight = Enum.FontWeight.SemiBold, RowH = 16, W = 20 })
+		local text = label(frame, { TextSize = 12, X = Metrics.Pad, RowH = 24, W = 150, Truncate = Enum.TextTruncate.AtEnd })
+		local pill = new("Frame", { Bg = "Element", AnchorPoint = Vec2(1, 0), Position = Dim2(1, -9, 0, 4), Size = Offset(20, 16), Radius = Metrics.Radius }, frame)
+		local key = label(pill, { Raw = true, Fg = "InactiveText", TextSize = 11, RowH = 16, W = 20 })
 		entry = { Frame = frame, Label = text, Key = key, Pill = pill, Fader = newFader(frame) }
 		self.HotkeyEntries[object] = entry
 		table.insert(self.HotkeyOrder, object)
@@ -3514,9 +3501,8 @@ end
 
 local function paneCard(parent, x, y, width, icon, title, detail)
 	local shell = new("Frame", { Bg = "Inline", Position = Offset(x + 1, y + 1), Size = Offset(width - 2, Metrics.HeaderH), Radius = Metrics.CardRadius, Border = "Outline" }, parent)
-	makeIcon(shell, icon, 14, "InactiveText", "Inline", { Position = Offset(Metrics.Pad, (Metrics.HeaderH - 14) / 2) })
 	local side = detail and floor(width * 0.4) or 0
-	label(shell, { Text = title, TextSize = 13, X = Metrics.Pad + 22, RowH = Metrics.HeaderH - 1, Right = side + Metrics.Pad, Weight = Enum.FontWeight.Bold, Truncate = Enum.TextTruncate.AtEnd })
+	label(shell, { Text = title, TextSize = 13, X = Metrics.Pad, RowH = Metrics.HeaderH - 1, Right = side + Metrics.Pad, Weight = Enum.FontWeight.Bold, Truncate = Enum.TextTruncate.AtEnd })
 	if detail then
 		local text = label(shell, { Fg = "InactiveText", Text = detail, TextSize = 11, X = width - 2 - side - Metrics.Pad, RowH = Metrics.HeaderH - 1, W = side, Truncate = Enum.TextTruncate.AtEnd })
 		text.TextXAlignment = Enum.TextXAlignment.Right
@@ -5039,7 +5025,7 @@ function Window:BuildSettings(tab)
 		self:SetLook("Layout", value)
 		self:ApplyTheme(self.ThemeName, true)
 	end })
-	theming:Dropdown({ Name = "Waifu", Options = self:WaifuNames(), Default = self:GetLook("Waifu"), NoSave = true, Callback = function(value)
+	theming:Dropdown({ Name = "Waifu", Options = self:WaifuNames(), Default = self:_waifuPick(), NoSave = true, Callback = function(value)
 		self:SetLook("Waifu", value)
 		self:_applyWaifu()
 	end })
@@ -5203,18 +5189,14 @@ end
 function Window:_buildHotkeys()
 	local headH, rowH, widest = 30, 24, 260
 	local holder = new("Frame", { Size = Offset(200, 300) }, self.Screen)
-	local panel = new("Frame", { Position = Offset(1, 1), Size = Offset(150, headH), Radius = Metrics.FloatRadius, Border = "Outline" }, holder)
-	addSoftTint(panel)
+	local panel = new("Frame", { Position = Offset(1, 1), Size = Offset(150, headH), Bg = "Background", Radius = Metrics.CardRadius, Border = "Outline" }, holder)
 	local head = new("Frame", { Size = Dim2(1, 0, 0, headH), Active = true }, panel)
-	makeIcon(head, "keyboard", 16, "Accent", "Background", { Position = Offset(10, 7) })
-	local title = label(head, { Text = "Keybinds", TextSize = 12, Weight = Enum.FontWeight.Bold, X = 34, Y = -1, RowH = headH })
-	local count = label(head, { Raw = true, Fg = "InactiveText", TextSize = 11, Y = -1, RowH = headH, Right = 11 })
-	count.TextXAlignment = Enum.TextXAlignment.Right
+	local title = label(head, { Text = "Keybinds", TextSize = 12, Weight = Enum.FontWeight.Bold, X = Metrics.Pad, Y = -1, RowH = headH })
 	local line = new("Frame", { Bg = "Outline", Position = Offset(0, headH - 1), Size = Dim2(1, 0, 0, 1), Visible = false }, panel)
 	local list = new("Frame", { Position = Offset(0, headH), Size = Dim2(1, 0, 1, -headH), ClipsDescendants = true }, panel)
 	self.HotkeyRowY = function(index) return 4 + (index - 1) * rowH end
 	self.HotkeyFit = function()
-		local width = math.max(140, math.ceil(title.TextBounds.X) + 68)
+		local width = math.max(140, math.ceil(title.TextBounds.X) + Metrics.Pad * 2)
 		for _, object in self.HotkeyOrder do
 			local entry = self.HotkeyEntries[object]
 			local keyW = math.max(20, math.ceil(entry.Key.TextBounds.X) + 11)
@@ -5225,7 +5207,6 @@ function Window:_buildHotkeys()
 			width = math.max(width, math.min(widest, math.ceil(entry.Label.TextBounds.X) + keyW + 36))
 		end
 		local active = #self.HotkeyOrder
-		setText(count, active > 0 and tostring(active) or "")
 		line.Visible = active > 0
 		animate(panel, "Size", Offset(width, headH + (active > 0 and active * rowH + 8 or 0)), "Settle")
 	end
@@ -6395,7 +6376,7 @@ end
 do
 	local Art = {
 		gem = "iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAMAAADVRocKAAAAkFBMVEUAAADY2Nj5+fnGxsbo6OiIiIi3t7eWlpanp6cREREoKCg5OTm3t7eqqqpZWVmXl5eIiIhISEgcHBx1dXWFhYVjY2NsbGyYmJg1NTV0dHRNTU1bW1s2NjZ9fX2ampojIyPBwcGhoaEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAARuDV1AAAAMHRSTlMA/v7+/v79/v4RMEnTzW2yq1Yjj5t4ick9fGVbDKCIE9O/AAAAAAAAAAAAAAAAAAAb/uJ5AAADPklEQVR42u2Z63LjIAyFURDg2Ent3Npkb919/5dcSHPhImHs2DM7sz7/OtNIgfNJCCLEokWLFv2/WvdLrMeH3yGEkkoBhjKqAhkI3oq/PqzCYCut1CpSpSoMkto/6sIEmyg+YqVMnEArEy0TcFMW/5LEt/uh4wSglIx3Eo8l8c9pfBsM4gSolMZkDbuCBJDER+sxxglWxpmQaN8bv00XQFngXDZpfNz2xX8j4jsk0wQOXSLDIR+/JsI7C2SagHLZZWiyCX5TC5CEx6wJKHMVfqTio6YsYEywGdpMiyDjW48rKoGmEwCe+BZBxqfKLGOCzVAXtwi2zNhSy7WMCx3fWkCUGe8y2zLOTHy6zHImMC2DMYC14FpqkslAtIyWWwBdZlkTqJbxxsWnO12PCWnLqLnw7jRjLGBLjWgZ6w2y/+m+JnJ8GQm0DRL0p98ijJpendeUuhniq9bvep3UnIzdB1pQKVUxn6r0x48yE2ydZSjiclsLokrYsyUj2TqwFVJxCWTS8OocRmwla24BTcG8eJelHbky4OKTU+SJyaC5dm24HQLm5D8iZwJ34NA7BB07E+EQEzSTADKzEQ0rAyoHqc6MFWvJmCDJZl2VAdoPK3nkcJA2Ay83N1BLIe2/5lCwUqAiaQG894/vByzqFmSf4AHtgZUAlYIUPsruUFss6BbUDunCm20Ka2oCCWnpLTOFVSagUpA2A27iqQmmD9Lye/h1TMJkjzBvQQmgGVhjUBNIywDNwBqBGkNaCigPawRqbMFmxNNLCGsIanKY1WKEav5YiyFtxCg1LKg62CH4NvZhyoc1ONYCSIcCysDqgxpAOhxQXx1SoPoWjAGUhtUD1Yd0K158ftykoPqQ6v2LCZ6wPkH1J65GvKwmMeHZJ8YDSsH6APUBKZymeQZ+x2D+ehxm8HOqh+YbrLdj7Q4ptNM9ZX/Bepu/7pBuxYRv5ZsnqPeJ63VAA1jlo1vc+0QjJlXzAPULUtiJieWm4mu3uO7QsBGiTHYqdiZcIYXDHL+KdOjmL9cnpgTU1x/X5Ww9TwpoeIXT7pGjmhbQAFbtnn2q83w/TtU2gWnEjPpu1GXeH9h+tWJurcWiRYv+Nf0F8qEyYl8j+SwAAAAASUVORK5CYII=",
-		glow = "iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAQAAAAAYLlVAAADk0lEQVR42sVZ247qMAycXfX//3dpYp8HROPLOAks7GklWkGJp+O786UKQKFQCBQdgo6Oho6GhobTnDecuF2f9/PH3I9f7b/u69zXvK9/l6VQ4Bv2UMQjf2O/1eL32X/DcZjFxqLqrnbB+BQTqenpCZzjejyfcFD0WnTnredvrxGA0lOK76vnPXOWtQkTB+RiQCCXUFnCmHEWWZsAOcwfxZzq7gYUWTKDxEC2D8dADwxYEOrAWAiyyYzlIlqBDhUMugX9+uzm3kMQB3iuLCuUGPGdAQtgCM5nDwpSw9LaXKkiKgD2FHNX28ncQkr3PdCMDaghP4KwLHTCx0o89wXKwMgGnULpzi5qVnRiE+oZUODCzxngEDoRrsFpmUGqjQPNMeABtJDJdmDk+KEhg2i0AZuQvRk2c30GQuWUNBCdFyWS/OBRFdg7DoMZJQNBcsFpyHmoQAKAwUAjMFjsUKoGkq48gBwJmrGEVnDAA5cSFrBiQJ2vd0O+LaxqMDLxCp4TFgAYAxULPIhroQZqhMMMOzHEzEIO10KS10MZCBHxAnALDHgzrDhgXhFdMnoBLdQ4A9EQKxZ64RPr3DBloFZCBrHjC1IZoAeAxICQcDTE2wA184ZFSj5wujJSiqQ8s4Rshry8LeLAzdiAD8csIPWJSw5H7LvvPwPA7ICz4IHMM6KuADyU0IkdRA6qWqEXblgaoVI/YMVZSwkqKqEqUcqGbQZgBaETZ5xnAsrAT6hWxLUozBu6c0Df+XdqgJOG9hEH4JpSH44YC/7Tv39PncO0PWcANLQizNxauGYVbLw/B6CkH+qFMqryTEII1mcBKGlFWK8UwxALQNhnAKaQEtKsCm3X4tsrScQTAKcpFTgDTBHxU8oYuBxS3VzXVkPITLA+MYvXPQC+ZJYJCzIVnRPQkgGmAnWjiDgdqK6+IdmcFFoGGABdjCqqTgA7+vdleYQgSxD1eGJbvFXBjAMl/T9rwZ4Wb0sykBFkjAmaxLLqF/viOQMI4jWIksSOvip+2AD3BKYKC0x2JgC7AFYQmOBM/JPix5SsMsQ8up7NBF84KgB4cnr+ongLAG6p9WA+TsfxKoCethm04AF03PIL4YwBhJ2RvGfyRuF2XJ93fCogxaDhHQDYppMm23ijcLtlk+0AE7FvEp4ZABX0IdFx267eetvbivu1Cvgm08cE551T0I2ljx9HEPMnQu3x9ecSw/H9n+XjHxDymJvdcMuFAAAAAElFTkSuQmCC",
+		glow = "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",
 	}
 	local Assets = {}
 
@@ -6403,7 +6384,7 @@ do
 		if Assets[name] == nil then
 			Assets[name] = false
 			if hasFileApi() then
-				local path = "nobulem_assets/backdrop_" .. name .. "_1.png"
+				local path = "nobulem_assets/backdrop_" .. name .. (name == "glow" and "_2.png" or "_1.png")
 				pcall(function()
 					if not isfile(path) then
 						ensureFolder("nobulem_assets")
@@ -6424,17 +6405,31 @@ do
 	end
 
 	function Window:_buildBackdrop()
-		local glow = art("glow")
-		if glow then
-			self.CornerGlow = new("ImageLabel", { Name = "CornerGlow", Image = glow, Size = Offset(330, 230), Radius = Metrics.WindowRadius, ImageTransparency = 0.52, ZIndex = 0 }, self.Root)
-			bind(self.CornerGlow, "ImageColor3", "Accent")
+		local corners = new("Frame", { Name = "CornerGlow", Size = Dim2(1, 0, 1, 0), ZIndex = 0 }, self.Root)
+		self.CornerGlow = corners
+		local head = new("Frame", { ClipsDescendants = true }, corners)
+		local strip = new("Frame", { Bg = "Accent", BackgroundTransparency = 0, Size = Dim2(1, 0, 1, 20), Radius = Metrics.WindowRadius }, head)
+		new("UIGradient", { Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.72), NumberSequenceKeypoint.new(0.2, 0.74), NumberSequenceKeypoint.new(0.37, 0.78), NumberSequenceKeypoint.new(0.53, 0.85),
+			NumberSequenceKeypoint.new(0.68, 0.92), NumberSequenceKeypoint.new(0.84, 0.975), NumberSequenceKeypoint.new(1, 1),
+		}) }, strip)
+		local image, pool = art("glow"), nil
+		if image then
+			pool = new("ImageLabel", { Image = image, ImageTransparency = 0.56 }, corners)
+			bind(pool, "ImageColor3", "Accent")
 		else
-			self.CornerGlow = new("Frame", { Name = "CornerGlow", Bg = "Accent", BackgroundTransparency = 0, Size = Offset(300, 210), Radius = Metrics.WindowRadius, ZIndex = 0 }, self.Root)
-			new("UIGradient", { Rotation = 55, Transparency = NumberSequence.new({
-				NumberSequenceKeypoint.new(0, 0.52), NumberSequenceKeypoint.new(0.25, 0.8), NumberSequenceKeypoint.new(0.48, 1), NumberSequenceKeypoint.new(1, 1),
-			}) }, self.CornerGlow)
+			pool = new("Frame", { Bg = "Accent", BackgroundTransparency = 0 }, corners)
+			new("UIGradient", { Rotation = 60, Transparency = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 0.56), NumberSequenceKeypoint.new(0.25, 0.8), NumberSequenceKeypoint.new(0.5, 1), NumberSequenceKeypoint.new(1, 1),
+			}) }, pool)
 		end
-
+		new("Frame", { Bg = "Outline", Position = Offset(0, Metrics.HeadLine), Size = Offset(Metrics.SidebarW, 1) }, self.Sidebar)
+		function self._layoutGlow(top, width)
+			local radius = self.Flat and 4 or Metrics.WindowRadius
+			head.Size, pool.Position, pool.Size = Offset(width, top), Offset(0, top + 1), Offset(width, 92)
+			strip:FindFirstChildOfClass("UICorner").CornerRadius = UDim.new(0, radius)
+		end
+		self._layoutGlow(Metrics.HeadLine, Metrics.SidebarW)
 		local layer = new("Frame", { Name = "Diamonds", Position = Offset(Metrics.ContentX, 1), Size = Dim2(1, -Metrics.ContentX - 1, 1, -2), ClipsDescendants = true, ZIndex = 0 }, self.Root)
 		self.DiamondLayer = layer
 		local image = art("gem")
@@ -6479,7 +6474,7 @@ do
 	local LookFile = "nobulem/look.json"
 	local ProfileFile = "nobulem/discord.json"
 	local AvatarFolder = "nobulem_assets/discord"
-	local StripH, StatsH, CardW, BannerH, BarCount = 50, 58, 280, 96, 26
+	local StripH, StatsH, CardW, BannerH = 50, 18, 280, 96
 	local Started = os.clock()
 
 	local function readTable(path)
@@ -6528,14 +6523,15 @@ do
 	function Window:_buildGlow()
 		self.Glows = {}
 		if not ShadowsAvailable then return end
-		for _, style in { { Blur = 34, Spread = 4, Alpha = 0.62 }, { Blur = 12, Spread = 0, Alpha = 0.5 } } do
-			local shadow = Instance.new("UIShadow")
-			shadow.BlurRadius = UDim.new(0, style.Blur)
-			shadow.Spread = Offset(style.Spread, style.Spread)
-			bind(shadow, "Color", "Accent")
-			shadow.Parent = self.Root
-			table.insert(self.Glows, { Shadow = shadow, Alpha = style.Alpha })
-		end
+		local shade = Instance.new("UIShadow")
+		shade.BlurRadius, shade.Spread, shade.Transparency = UDim.new(0, 30), Offset(2, 2), 0.45
+		bind(shade, "Color", "Shadow")
+		shade.Parent = self.Root
+		local shadow = Instance.new("UIShadow")
+		shadow.BlurRadius = UDim.new(0, 26)
+		bind(shadow, "Color", "Accent")
+		shadow.Parent = self.Root
+		table.insert(self.Glows, { Shadow = shadow, Alpha = 0.16 })
 		self:_applyGlow(false)
 	end
 
@@ -7314,21 +7310,12 @@ do
 	end
 
 	function Window:_buildStats()
-		local card = new("Frame", { Name = "Stats", Bg = "Inline", Size = Offset(Metrics.TabW - 2, StatsH - 2), Radius = Metrics.PillRadius, Border = "Outline", Visible = false }, self.Sidebar)
+		local card = new("Frame", { Name = "Stats", Size = Offset(Metrics.TabW - 2, StatsH - 2), Visible = false }, self.Sidebar)
 		self.StatsCard = card
 		local width = Metrics.TabW - 2
-		local fps = label(card, { Raw = true, TextSize = 11, X = 8, Y = 4, W = 52 })
-		local ping = label(card, { Raw = true, Fg = "InactiveText", TextSize = 11, X = 60, Y = 4, W = width - 68 })
+		local fps = label(card, { Raw = true, Fg = "InactiveText", TextSize = 11, X = 2, W = 52 })
+		local ping = label(card, { Raw = true, Fg = "InactiveText", TextSize = 11, X = 56, W = width - 58 })
 		ping.TextXAlignment = Enum.TextXAlignment.Right
-		local graph = new("Frame", { Position = Offset(8, 24), Size = Offset(BarCount * 4 - 1, 24) }, card)
-		local bars, values = {}, {}
-		for index = 1, BarCount do
-			values[index] = 0
-			bars[index] = new("Frame", {
-				Bg = "Accent", BackgroundTransparency = 0.75 - 0.75 * (index / BarCount) ^ 1.6, AnchorPoint = Vec2(0, 1),
-				Position = Dim2(0, (index - 1) * 4, 1, 0), Size = Offset(3, 2), Radius = 1,
-			}, graph)
-		end
 		local item
 		pcall(function() item = game:GetService("Stats").Network.ServerStatsItem["Data Ping"] end)
 		local frames, clock = 0, 0
@@ -7338,16 +7325,11 @@ do
 			if clock < 0.5 then return end
 			local rate = round(frames / clock)
 			frames, clock = 0, 0
-			table.remove(values, 1)
-			table.insert(values, rate)
 			if self.Flat then
 				local got, lag = pcall(function() return item:GetValue() end)
 				self.StatsText = rate .. " fps" .. (got and "   " .. round(lag) .. " ms" or "")
 			end
 			if not card.Visible or not self.Holder.Visible then return end
-			local top = 30
-			for _, value in values do top = math.max(top, value) end
-			for index, bar in bars do bar.Size = Offset(3, math.max(2, round(values[index] / top * 24))) end
 			local ok, delay = pcall(function() return item:GetValue() end)
 			setText(fps, rate .. " fps")
 			setText(ping, ok and round(delay) .. " ms" or "")
@@ -7390,11 +7372,11 @@ do
 	local TopH, FootH = 50, 28
 
 	Window.Styles = {
-		["Valentine's Day"] = { Scene = "Hearts", Waifu = "Anime Girl", Lines = { "I love you!", "Senpai noticed me!", "Be mine!", "You're so cute!", "Miss me?" }, TitleLeft = RGB(66, 66, 255), TitleRight = RGB(238, 40, 70), Pattern = RGB(28, 25, 26) },
-		Halloween = { Scene = "Halloween", Waifu = "Witch", Lines = { "Boo!", "Trick or treat!", "Got candy?", "Spooky aim!" }, Line = RGB(140, 74, 0), Title = "Accent", TitleRight = RGB(70, 30, 4), Pattern = RGB(33, 28, 25), Card = 0.3 },
+		["Valentine's Day"] = { Scene = "Hearts", Lines = { "I love you!", "Senpai noticed me!", "Be mine!", "You're so cute!", "Miss me?" }, TitleLeft = RGB(66, 66, 255), TitleRight = RGB(238, 40, 70), Pattern = RGB(28, 25, 26) },
+		Halloween = { Scene = "Halloween", Lines = { "Boo!", "Trick or treat!", "Got candy?", "Spooky aim!" }, Line = RGB(140, 74, 0), Title = "Accent", TitleRight = RGB(70, 30, 4), Pattern = RGB(33, 28, 25), Card = 0.3 },
 		Xmas = { Scene = "Xmas", Waifu = "Snowman", Lines = { "Merry Xmas!", "Let it snow!", "Ho ho ho!", "Stay frosty!" }, Line = RGB(96, 104, 110), Root = 0.1, Surface = 0.35, Card = 0.45, Pill = RGB(200, 205, 207), Risky = RGB(158, 20, 30) },
 	}
-	Window.Waifus = { "Anime Girl", "Cat Girl", "Fox Girl", "Demon Girl", "Witch", "Santa Girl", "Vesper", "Suzu", "Noa", "Kiri", "Yuzu", "Rin", "Anime Boy", "Cat Boy", "Black Cat", "Ghost", "Snowman" }
+	Window.Waifus = { "Snowman" }
 	local Lines = { "Good luck!", "Nice shot!", "Hi there!", "Miss me?", "Too easy!", "You got this!" }
 
 	local function fetch(name, callback)
@@ -7625,7 +7607,7 @@ do
 			end
 			corner(self.Surface, flat and 0 or Metrics.WindowRadius)
 			corner(self.Root, flat and 4 or Metrics.WindowRadius)
-			corner(self.CornerGlow, flat and 4 or Metrics.WindowRadius)
+			self._layoutGlow(flat and TopH - 1 or Metrics.HeadLine, flat and 190 or Metrics.SidebarW)
 			self.DiamondLayer.Position = Offset(x, flat and y or 1)
 			self.DiamondLayer.Size = Dim2(1, -x - 1, 1, flat and -self.Chrome or -2)
 			self:_applySize(self.Width, self.Height)
@@ -7811,6 +7793,11 @@ do
 		return names
 	end
 
+	function Window:_waifuPick()
+		local pick = self:GetLook("Waifu")
+		return table.find(self:WaifuNames(), pick) and pick or "Auto"
+	end
+
 	function Window:_buildWaifu()
 		local WaifuW, WaifuH = 148, 125
 		local rng = Random.new()
@@ -7826,14 +7813,16 @@ do
 		bind(ring, "ImageColor3", "Accent")
 		local text = new("TextLabel", {
 			Raw = true, Text = "", TextColor3 = Color3.new(1, 1, 1), TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Center, TextYAlignment = Enum.TextYAlignment.Center,
-			AnchorPoint = Vec2(0.5, 0.5), Position = UDim2.fromScale(0.495, 0.485), Size = UDim2.fromScale(0.72, 0.56), ZIndex = 3,
+			AnchorPoint = Vec2(0.5, 0.5), Position = UDim2.fromScale(0.495, 0.485), Size = UDim2.fromScale(0.78, 0.62), ZIndex = 3,
 		}, bubble)
-		local marker = Font.new("rbxasset://fonts/families/PermanentMarker.json")
+		local marker = Font.new("rbxasset://fonts/families/Kalam.json", Enum.FontWeight.Bold)
 		text:GetPropertyChangedSignal("FontFace"):Connect(function() if text.FontFace ~= marker then text.FontFace = marker end end)
 		text.FontFace, text.TextScaled = marker, true
-		new("UITextSizeConstraint", { MaxTextSize = 25, MinTextSize = 8 }, text)
+		new("UITextSizeConstraint", { MaxTextSize = 34, MinTextSize = 8 }, text)
+		local neon = new("UIStroke", { ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual, Thickness = 1.6, LineJoinMode = Enum.LineJoinMode.Round }, text)
+		bind(neon, "Color", function() local h, s, v = Current.Accent:ToHSV() return Color3.fromHSV(h, math.min(1, s * 1.9), v * 0.72) end)
 		local shade = new("UIGradient", { Rotation = 90 }, text)
-		bind(shade, "Color", function() return ColorSequence.new(Color3.new(1, 1, 1), Current.Accent:Lerp(Color3.new(1, 1, 1), 0.35)) end)
+		bind(shade, "Color", function() return ColorSequence.new(Color3.new(1, 1, 1), Current.Accent:Lerp(Color3.new(1, 1, 1), 0.1)) end)
 		for _, inst in { body, hands, fill, ring, text } do NoFade[inst] = true end
 		local waifu = { Rise = 0, Pop = 0, Next = 1.4, Until = nil, Blink = 3, Clock = 0 }
 		self.WaifuState = waifu
@@ -7884,7 +7873,7 @@ do
 				body.Image, hands.Image = asset, asset
 				body.ImageRectSize = builtin and Vec2(320, 270) or Vec2(0, 0)
 				body.ImageRectOffset = Vec2(0, 0)
-				waifu.Lift = name == "Snowman" and 2 or 0
+				waifu.Lift = builtin and 2 or 0
 				hands.Position = Offset(0, -23 - waifu.Lift)
 				waifu.Rise, waifu.Until = 0, nil
 				waifu.Next = waifu.Clock + 1.2
@@ -7892,7 +7881,7 @@ do
 				scale.Scale = 0
 			end
 			if builtin then
-				fetch(name == "Snowman" and "waifu_snowman2" or "waifu_" .. string.gsub(string.lower(name), " ", "_"), show)
+				fetch("waifu_snowman2", show)
 			else
 				local asset = customAsset(CustomFolder .. "/" .. name .. ".png")
 				if asset then show(asset) end
@@ -7933,7 +7922,7 @@ do
 			end
 			bubble.Visible = scale.Scale > 0.02
 			bubble.Rotation = -7 + math.sin(clock * 1.4) * 1.5
-			fill.ImageTransparency, ring.ImageTransparency, text.TextTransparency = 1 - alpha, 1 - alpha, 1 - alpha
+			fill.ImageTransparency, ring.ImageTransparency, text.TextTransparency, neon.Transparency = 1 - alpha, 1 - alpha, 1 - alpha, 1 - alpha * 0.75
 		end
 		Jobs[step] = true
 		table.insert(self.Jobs, step)
@@ -7941,7 +7930,7 @@ do
 
 	function Window:_applyWaifu()
 		if not self.WaifuState then self:_buildWaifu() end
-		local wanted = self:GetLook("Waifu")
+		local wanted = self:_waifuPick()
 		if wanted == "Auto" then wanted = self.Style and self.Style.Waifu or nil end
 		if wanted == "None" then wanted = nil end
 		if wanted ~= self.WaifuState.Name then self.WaifuState.Load(wanted) end
@@ -8020,10 +8009,10 @@ function Blossom.new(options)
 	win.Sidebar = sidebar
 	local logoSize = options.Logo and 26 or 20
 	local logoX = options.Logo and Metrics.Pad + 2 or Metrics.Pad * 2
-	win:_trackLogo(makeIcon(sidebar, win.Logo or "logo", logoSize, win.LogoColor, "Background", { Position = Offset(logoX, 25 - logoSize / 2) }))
+	win:_trackLogo(makeIcon(sidebar, win.Logo or "logo", logoSize, win.LogoColor, "Background", { Position = Offset(logoX, 21 - logoSize / 2) }))
 	local titleX = logoX + logoSize + 8
 	local titleW = Metrics.SidebarW - titleX - Metrics.Pad
-	local title = label(sidebar, { Raw = true, Text = win.Title, TextSize = 16, Weight = Enum.FontWeight.Bold, X = titleX, Y = 11, RowH = 28, W = titleW })
+	local title = label(sidebar, { Raw = true, Text = win.Title, TextSize = 16, Weight = Enum.FontWeight.Bold, X = titleX, Y = 7, RowH = 28, W = titleW })
 	Cased[title].FixedSize = true
 	local function fitTitle()
 		local size = 16
@@ -8032,7 +8021,7 @@ function Blossom.new(options)
 			size -= 1
 			title.TextSize = size
 		end
-		title.Position = Offset(titleX, 11 + capOffset(28, size))
+		title.Position = Offset(titleX, 7 + capOffset(28, size))
 	end
 	title:GetPropertyChangedSignal("TextBounds"):Connect(function()
 		if title.TextBounds.X > titleW and title.TextSize > 11 then fitTitle() end
@@ -8043,7 +8032,7 @@ function Blossom.new(options)
 		Name = "Tabs", Position = Offset(0, win.TabListTop), Size = Dim2(1, 0, 1, -(win.TabListTop + Metrics.Pad + Metrics.SearchH + Metrics.Gap)),
 		ScrollBarThickness = 0, CanvasSize = Offset(0, 0), ClipsDescendants = true, ScrollingDirection = Enum.ScrollingDirection.Y,
 	}, sidebar)
-	win.Indicator = new("Frame", { Bg = function() return Current.Inline:Lerp(Current.Accent, 0.14) end, Size = Offset(Metrics.TabW - 2, Metrics.TabH - 2), Radius = Metrics.PillRadius, Border = function() return Current.Outline:Lerp(Current.Accent, 0.16) end, Visible = false }, win.TabList)
+	win.Indicator = new("Frame", { Bg = function() return Current.Inline:Lerp(Current.Accent, 0.14) end, Size = Offset(Metrics.TabW - 2, Metrics.TabH - 2), Radius = Metrics.PillRadius, Border = function() return Current.Inline:Lerp(Current.Accent, 0.14) end, Visible = false }, win.TabList)
 	local searchButton = new("TextButton", {
 		Position = Dim2(0, Metrics.Pad + 1, 1, -(Metrics.Pad + Metrics.SearchH) + 1), Size = Offset(Metrics.TabW - 2, Metrics.SearchH - 2), Radius = Metrics.PillRadius, Border = "Outline", BackgroundTransparency = 0,
 	}, sidebar)
