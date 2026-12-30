@@ -1263,9 +1263,15 @@ do
 	end
 end
 
+local RenamedIcons = {
+	["bar-chart"] = "chart-no-axes-column-increasing", ["bar-chart-2"] = "chart-no-axes-column", ["bar-chart-3"] = "chart-column",
+	filter = "funnel", ["trash-2"] = "trash", unlock = "lock-open", waves = "waves-horizontal", sliders = "sliders-horizontal",
+	["arrow-up-circle"] = "circle-arrow-up", fingerprint = "fingerprint-pattern", paw = "paw-print",
+}
+
 local function lucideData(name)
 	if not LucideLib or type(name) ~= "string" then return nil end
-	local ok, data = pcall(LucideLib.GetAsset, name)
+	local ok, data = pcall(LucideLib.GetAsset, RenamedIcons[name] or name)
 	if ok and type(data) == "table" and data.Url then return data end
 	return nil
 end
