@@ -396,7 +396,7 @@ local LuarmorScriptIds = {
     UrbanReload = "40c127c6813852ae8c544277c726345d",
     ProjectSlayers = "87e8b11127b9704a640347ccd6c6c033",
     Hypershot = "df41b2339aac3a6c2e5b10079fd0a0f7",
-    AnimeAdventuresShinobiOrigins = "0b56692bb50ccec6b0163d71bfb7dcb2",
+    AnimeAdventuresShinobiOrigins = "106276c26f19b09121677e26a30d1c93",
     HypershotRivals = "8b838f74ee38005fcef5ecec8aea09e8",
     AOTR = "a63c0c5667d3bff2e6b5416d51e03769",
     AOTRCalamity = "da01dec9cac401326760fe98ae018f7c",
@@ -570,6 +570,25 @@ local Games = {
         SaveFile        = "nobulem_key.txt",
         LuarmorScriptId = AnimeAdventuresShinobiOriginsScriptId,
         GetKeyUrl       = LuarmorAdUrls.AnimeAdventuresShinobiOrigins or LuarmorAdUrls.ShinobiOrigins or LuarmorAdUrls.Default or "",
+    },
+    {
+        PlaceIds        = {
+            71315343, 1357512648, 1362482151, 3336119605, 3371469539, 15669378828,
+            102432987635197, 105326626626130, 116421598222230,
+        },
+        SubplaceRoots   = { 71315343 },
+        UniverseId      = 98929893,
+        GameName        = "Dragon Ball Rage",
+        PlaceNames      = {
+            [1357512648]  = "Dragon Ball Rage (Yardrat)",
+            [1362482151]  = "Dragon Ball Rage (Time Chamber)",
+            [3336119605]  = "Dragon Ball Rage (Beerus Planet)",
+            [3371469539]  = "Dragon Ball Rage (Gravity Chamber)",
+            [15669378828] = "Dragon Ball Rage (Hell)",
+        },
+        SaveFile        = "nobulem_key.txt",
+        LuarmorScriptId = AnimeAdventuresShinobiOriginsScriptId,
+        GetKeyUrl       = LuarmorAdUrls.AnimeAdventuresShinobiOrigins or LuarmorAdUrls.DragonBallRage or LuarmorAdUrls.Default or "",
     },
     {
         PlaceIds        = {
