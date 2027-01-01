@@ -4308,6 +4308,7 @@ function Window:_cloud(method, path, body)
 	if not send then return false, "Your executor can't send web requests." end
 	local headers = { ["Content-Type"] = "application/json", ["X-Nobulem-Key"] = key }
 	if string.sub(path, 1, 8) == "/spotify" then headers["X-Nobulem-Device"] = spotifyDevice() end
+	if typeof(self.ConfigFolder) == "string" and string.match(self.ConfigFolder, "^[%w_%.%-/]+$") then headers["X-Nobulem-Scope"] = self.ConfigFolder end
 	local ok, response = pcall(send, { Url = base .. path, Method = method, Body = body, Headers = headers })
 	if not ok or typeof(response) ~= "table" then return false, "Couldn't reach the config server." end
 	local decoded
@@ -4336,7 +4337,7 @@ function Translator.Cloud(language, texts)
 end
 
 function Window:_cloudScope()
-	return "?scope=" .. urlEncode(self.ConfigFolder)
+	return "?scope=" .. (string.gsub(urlEncode(self.ConfigFolder), "%%2F", "/"))
 end
 
 function Window:CloudList()
