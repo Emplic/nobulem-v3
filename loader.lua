@@ -997,6 +997,47 @@ local function Download(url)
     error("could not download " .. url .. " (" .. tostring(body) .. ")")
 end
 
+local function GuardConsole()
+    if game.GameId ~= 10779477022 then return end
+    local env = getgenv()
+    if env.NobulemQuiet then return end
+    if type(getconnections) ~= "function" then return end
+    local log = game:GetService("LogService")
+    local words = { "nobulem", "luarmor", "blox ng", "jailbird", "blossom", "steal and run" }
+    local heard = {}
+    local deadline = os.clock() + 30
+    repeat
+        local okList, list = pcall(getconnections, log.MessageOut)
+        for _, link in ipairs(okList and type(list) == "table" and list or {}) do
+            local okFn, fn = pcall(function() return link.Function end)
+            if okFn and type(fn) == "function" then
+                local okSource, source = pcall(debug.info, fn, "s")
+                if okSource and type(source) == "string" and string.find(source, "RobRun", 1, true) then
+                    heard[#heard + 1] = { link, fn }
+                end
+            end
+        end
+        if #heard == 0 then task.wait(0.5) end
+    until #heard > 0 or os.clock() > deadline
+    if #heard == 0 then return end
+    for _, pair in ipairs(heard) do
+        if not pcall(function() pair[1]:Disable() end) then
+            for _, other in ipairs(heard) do pcall(function() other[1]:Enable() end) end
+            return
+        end
+    end
+    env.NobulemQuiet = log.MessageOut:Connect(function(message, kind)
+        local text = string.lower(tostring(message))
+        for _, word in ipairs(words) do
+            if string.find(text, word, 1, true) then return end
+        end
+        for _, pair in ipairs(heard) do pcall(pair[2], message, kind) end
+    end)
+    env.NobulemQuietLinks = heard
+end
+
+pcall(GuardConsole)
+
 local ok, err = pcall(function()
     local source = Download(KEYSYSTEM_URL)
     local chunk, compileErr = loadstring(source)
