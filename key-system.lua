@@ -2281,36 +2281,66 @@ end
 
 local Keyless = { Test = getgenv().NobulemKeylessTest == true }
 
-function Keyless.IsOpen()
-    local plan, now = config.Keyless, os.time()
-    if PreviewMode or not Keyless.Test and (now < plan.Starts or now >= plan.Ends) then return false end
-    local done, open = false, false
-    task.spawn(function()
-        local ok, body = pcall(function() return game:HttpGet(plan.Url .. config.LuarmorScriptId .. (Keyless.Test and "&test=1" or "")) end)
-        local parsed, answer = pcall(function() return HttpService:JSONDecode(body) end)
-        open = ok and parsed and type(answer) == "table" and answer.keyless == true
-        done = true
-    end)
-    local started = os.clock()
-    while not done and os.clock() - started < 6 do task.wait() end
-    return done and open
+function Keyless.Now()
+    local ok, now = pcall(function() return workspace:GetServerTimeNow() end)
+    return ok and type(now) == "number" and now > 1700000000 and now or os.time()
+end
+
+function Keyless.Download(url, good)
+    local ok, body = pcall(function() return game:HttpGet(url) end)
+    if ok and good(body) then return body end
+    local send = (type(request) == "function" and request) or (type(http_request) == "function" and http_request) or (type(syn) == "table" and syn.request)
+    if send then
+        local sent, response = pcall(send, { Url = url, Method = "GET" })
+        if sent and type(response) == "table" and good(response.Body) then return response.Body end
+    end
+    return nil, ok and "unexpected answer" or tostring(body)
+end
+
+function Keyless.Read(body)
+    local ok, answer = pcall(function() return HttpService:JSONDecode(body) end)
+    return ok and type(answer) == "table" and type(answer.keyless) == "boolean" and answer or nil
+end
+
+function Keyless.Ask()
+    local plan, now = config.Keyless, Keyless.Now()
+    if PreviewMode or not Keyless.Test and (now < plan.Starts or now >= plan.Ends) then return "closed" end
+    local url = plan.Url .. config.LuarmorScriptId .. (Keyless.Test and "&test=1" or "")
+    local answer
+    for attempt = 1, 2 do
+        local done = false
+        task.spawn(function()
+            local found = Keyless.Read(Keyless.Download(url, Keyless.Read))
+            if found and not (answer and answer.ends) then answer = found end
+            done = true
+        end)
+        local started = os.clock()
+        while not done and not (answer and answer.ends) and os.clock() - started < 5 do task.wait() end
+        if answer and (answer.keyless or answer.ends) then break end
+        if attempt < 2 then task.wait(1) end
+    end
+    if not answer then return "unreachable" end
+    return answer.keyless and "open" or "closed"
 end
 
 function Keyless.Start()
-    if not Keyless.IsOpen() then return false end
+    local state = Keyless.Ask()
+    if state == "closed" then return false end
     local env = getgenv()
     ClearKeyGlobals()
     State.accepted = true
-    if not IsSilent() then Notify(L("Nobulem is keyless this weekend. Starting {0}.", GameName), "success", 5) end
+    if state == "open" and not IsSilent() then Notify(L("Nobulem is keyless this weekend. Starting {0}.", GameName), "success", 5) end
     env.NobulemKeyInfo = { Lifetime = false, ExpiresAt = config.Keyless.Ends, Started = true }
     env.NobulemKeySystemClosed = true
+    local url = config.LuarmorLoaderUrl:format(config.LuarmorScriptId)
     for attempt = 1, 3 do
-        local ok = pcall(function()
-            local chunk = loadstring(game:HttpGet(config.LuarmorLoaderUrl:format(config.LuarmorScriptId)))
-            if not chunk then error("no script", 0) end
-            chunk()
+        local ok, err = pcall(function()
+            local source, why = Keyless.Download(url, function(body) return type(body) == "string" and loadstring(body) ~= nil end)
+            if not source then error(why, 0) end
+            loadstring(source)()
         end)
         if ok then return true end
+        Keyless.Error = tostring(err)
         if attempt < 3 then task.wait(attempt * 2) end
     end
     env.NobulemKeyInfo = nil
@@ -2377,7 +2407,9 @@ end
 
 if not (lastFailure and lastFailure.result.code == "KEY_BANNED") and Keyless.Start() then return end
 
-if lastFailure then
+if Keyless.Error then
+    OpenWindow({ Status = { "error", L("No key needed right now, but {0} didn't load ({1}). Run it again.", GameName, Raw(string.sub(Keyless.Error, 1, 80))) } })
+elseif lastFailure then
     local result = lastFailure.result
     if result.kind == "dead" then
         OpenWindow({ Status = { "error", result.message } })
