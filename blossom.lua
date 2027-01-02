@@ -4252,12 +4252,53 @@ local function cloudSender()
 	return nil
 end
 
-local function cloudKey()
-	local env = typeof(getgenv) == "function" and getgenv() or {}
-	local key = env.script_key or rawget(_G, "script_key")
-	if typeof(key) ~= "string" then return nil end
-	key = (string.gsub(key, "%s", ""))
-	return key ~= "" and key or nil
+local ownKey, cloudKey, spotifyDevice
+do
+	local ids = {}
+
+	local function newId()
+		return string.lower((string.gsub(HttpService:GenerateGUID(false), "%-", "")))
+	end
+
+	local function storedId(name)
+		if ids[name] then return ids[name] end
+		if not hasFileApi() then return nil end
+		local folder, path = "nobulem", "nobulem/" .. name .. ".txt"
+		local function read()
+			local ok, text = pcall(function() return isfile(path) and readfile(path) or nil end)
+			return ok and type(text) == "string" and string.match(text, "^%s*(%w+)%s*$") or nil
+		end
+		local id = read()
+		if not id or #id ~= 32 then
+			id = newId()
+			pcall(function()
+				ensureFolder(folder)
+				writefile(path, id)
+			end)
+			if read() ~= id then return nil end
+		end
+		ids[name] = id
+		return id
+	end
+
+	function ownKey()
+		local env = typeof(getgenv) == "function" and getgenv() or {}
+		local key = env.script_key or rawget(_G, "script_key")
+		if typeof(key) ~= "string" then return nil end
+		key = (string.gsub(key, "%s", ""))
+		return #key == 32 and string.match(key, "^%w+$") or nil
+	end
+
+	function cloudKey()
+		local key = ownKey()
+		if key then return key end
+		ids.guest = ids.guest or storedId("guest_id") or newId()
+		return ids.guest
+	end
+
+	function spotifyDevice()
+		return storedId("spotify_device")
+	end
 end
 
 local function urlEncode(text)
@@ -4277,28 +4318,6 @@ end
 
 function Window:CloudAvailable()
 	return self:_cloudUrl() ~= nil and cloudKey() ~= nil and cloudSender() ~= nil
-end
-
-local SpotifyDevice
-local function spotifyDevice()
-	if SpotifyDevice then return SpotifyDevice end
-	if not hasFileApi() then return nil end
-	local folder, path = "nobulem", "nobulem/spotify_device.txt"
-	local function read()
-		local ok, text = pcall(function() return isfile(path) and readfile(path) or nil end)
-		return ok and type(text) == "string" and string.match(text, "^%s*(%w+)%s*$") or nil
-	end
-	local id = read()
-	if not id or #id ~= 32 then
-		id = string.lower((string.gsub(HttpService:GenerateGUID(false), "%-", "")))
-		pcall(function()
-			ensureFolder(folder)
-			writefile(path, id)
-		end)
-		if read() ~= id then return nil end
-	end
-	SpotifyDevice = id
-	return id
 end
 
 function Window:_cloud(method, path, body)
@@ -6962,6 +6981,7 @@ do
 
 	function Window:_loadDiscord(id)
 		self.Profile.Checked = os.clock()
+		if not id and not ownKey() then return end
 		local ok, data = self:_cloud("GET", id and "/discord/user/" .. id or "/discord/me")
 		if not ok or self.Screen.Parent == nil then return end
 		local found = validProfile(data.profile, id)
