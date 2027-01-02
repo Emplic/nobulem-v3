@@ -44,6 +44,8 @@ local config = {
     LegacyFile = LoaderConfig.SaveFile or "nobulem_key.txt",
     LuarmorScriptId = RawScriptId,
     LuarmorSdkUrl = "https://sdkapi-public.luarmor.net/library.lua",
+    LuarmorLoaderUrl = "https://api.luarmor.net/files/v4/loaders/%s.lua",
+    Keyless = { Starts = 1798848000, Ends = 1799020800, Url = "https://nobulem.com/api/keyless?script=" },
     Links = {
         [12] = {
             { Name = "Linkvertise", Url = LoaderConfig.Linkvertise12hUrl or LoaderConfig.LinkvertiseUrl or LoaderConfig.GetKeyUrl
@@ -2277,6 +2279,45 @@ function OpenWindow(opts)
     return controller
 end
 
+local Keyless = { Test = getgenv().NobulemKeylessTest == true }
+
+function Keyless.IsOpen()
+    local plan, now = config.Keyless, os.time()
+    if PreviewMode or not Keyless.Test and (now < plan.Starts or now >= plan.Ends) then return false end
+    local done, open = false, false
+    task.spawn(function()
+        local ok, body = pcall(function() return game:HttpGet(plan.Url .. config.LuarmorScriptId .. (Keyless.Test and "&test=1" or "")) end)
+        local parsed, answer = pcall(function() return HttpService:JSONDecode(body) end)
+        open = ok and parsed and type(answer) == "table" and answer.keyless == true
+        done = true
+    end)
+    local started = os.clock()
+    while not done and os.clock() - started < 6 do task.wait() end
+    return done and open
+end
+
+function Keyless.Start()
+    if not Keyless.IsOpen() then return false end
+    local env = getgenv()
+    ClearKeyGlobals()
+    State.accepted = true
+    if not IsSilent() then Notify(L("Nobulem is keyless this weekend. Starting {0}.", GameName), "success", 5) end
+    env.NobulemKeyInfo = { Lifetime = false, ExpiresAt = config.Keyless.Ends, Started = true }
+    env.NobulemKeySystemClosed = true
+    for attempt = 1, 3 do
+        local ok = pcall(function()
+            local chunk = loadstring(game:HttpGet(config.LuarmorLoaderUrl:format(config.LuarmorScriptId)))
+            if not chunk then error("no script", 0) end
+            chunk()
+        end)
+        if ok then return true end
+        if attempt < 3 then task.wait(attempt * 2) end
+    end
+    env.NobulemKeyInfo = nil
+    State.accepted = false
+    return false
+end
+
 local function ProvidedKey()
     local env = getgenv()
     for _, value in { LoaderConfig.ScriptKey, env.script_key, _G.script_key } do
@@ -2333,6 +2374,8 @@ for _, key in candidates do
     if result.kind == "dead" and isSaved then ForgetSavedKey() end
     if not lastFailure then lastFailure = { key = key, result = result } end
 end
+
+if not (lastFailure and lastFailure.result.code == "KEY_BANNED") and Keyless.Start() then return end
 
 if lastFailure then
     local result = lastFailure.result
